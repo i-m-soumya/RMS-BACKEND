@@ -90,6 +90,7 @@ const mode = process.argv[2];
 if (!['--write', '--check'].includes(mode)) {
   throw new Error('Usage: node scripts/openapi.js --write|--check');
 }
+const checkFile = mode === '--check' && process.argv[3] ? path.resolve(process.argv[3]) : outputFile;
 const routes = collectRoutes();
 const generated = generatedSpec(routes);
 
@@ -98,25 +99,31 @@ if (mode === '--write') {
   fs.writeFileSync(outputFile, generated);
   console.log(`Generated ${routes.size} OpenAPI route paths.`);
 } else {
-  const current = fs.existsSync(outputFile) ? fs.readFileSync(outputFile, 'utf8') : '';
-  const missing = [];
-  for (const [routePath, methods] of routes) {
-    const pathBlock = new RegExp(`^  ${routePath.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}:\\s*$`, 'm');
-    const match = pathBlock.exec(current);
-    if (!match) {
-      missing.push(...[...methods].map((method) => `${method.toUpperCase()} ${routePath}`));
+  const current = fs.existsSync(checkFile) ? fs.readFileSync(checkFile, 'utf8') : '';
+  const expectedOperations = new Set(
+    [...routes].flatMap(([routePath, methods]) => [...methods].map((method) => `${method} ${routePath}`)),
+  );
+  const actualOperations = new Set();
+  let currentPath;
+  for (const line of current.split(/\r?\n/)) {
+    const pathMatch = line.match(/^  (\/[^:]*):\s*$/);
+    if (pathMatch) {
+      currentPath = pathMatch[1];
       continue;
     }
-    const nextBlock = current.slice(match.index + match[0].length).match(/^  \//m);
-    const block = current.slice(match.index, nextBlock ? match.index + match[0].length + nextBlock.index : current.length);
-    for (const method of methods) {
-      if (!new RegExp(`^    ${method}:\\s*$`, 'm').test(block)) missing.push(`${method.toUpperCase()} ${routePath}`);
-    }
+    const methodMatch = line.match(/^    (get|post|put|patch|delete|options|head):\s*$/);
+    if (currentPath && methodMatch) actualOperations.add(`${methodMatch[1]} ${currentPath}`);
   }
-  if (missing.length) {
-    console.error(`OpenAPI is missing ${missing.length} route operation(s):\n${missing.map((route) => `- ${route}`).join('\n')}`);
+  const missing = [...expectedOperations].filter((operation) => !actualOperations.has(operation));
+  const unexpected = [...actualOperations].filter((operation) => !expectedOperations.has(operation));
+  if (missing.length || unexpected.length) {
+    console.error([
+      missing.length ? `OpenAPI is missing ${missing.length} route operation(s):\n${missing.map((route) => `- ${route}`).join('\n')}` : '',
+      unexpected.length ? `OpenAPI has ${unexpected.length} unregistered operation(s):\n${unexpected.map((route) => `- ${route}`).join('\n')}` : '',
+    ].filter(Boolean).join('\n'));
     process.exitCode = 1;
   } else {
-    console.log(`OpenAPI covers ${routes.size} route paths.`);
+    const operationCount = expectedOperations.size;
+    console.log(`OpenAPI covers ${operationCount} method/path operations across ${routes.size} paths.`);
   }
 }
