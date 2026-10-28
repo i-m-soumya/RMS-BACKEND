@@ -5,7 +5,7 @@ import test from 'node:test';
 import db from '../db/connection.js';
 import { v4 as uuidv4 } from 'uuid';
 import { requireRoles } from '../api/middleware/roles.js';
-import { amendBill, getBillVersions, recordBillPayment } from '../api/controllers/billController.js';
+import { amendBill, getBillVersions, listWaiterBills, recordBillPayment } from '../api/controllers/billController.js';
 
 let bill;
 let restaurantId;
@@ -29,6 +29,7 @@ function app(role, selectedRestaurantId = restaurantId, staffId = role === 'wait
   const server = express();
   server.use(express.json());
   server.use((req, _res, next) => { req.user = { id: staffId, role, restaurantId: selectedRestaurantId }; next(); });
+  server.get('/bills', requireRoles(['waiter', 'restaurant_admin']), listWaiterBills);
   server.post('/bills/:bill_id/payment', requireRoles(['waiter', 'restaurant_admin']), recordBillPayment);
   server.post('/bills/:bill_id/amend', requireRoles(['waiter', 'restaurant_admin']), amendBill);
   server.get('/bills/:bill_id/versions', requireRoles(['waiter', 'restaurant_admin']), getBillVersions);
@@ -128,3 +129,14 @@ test('13 preserves original bill snapshots after amendment', async () => { const
 test('14 exposes version history with parent links', async () => { const response = await request(app('restaurant_admin')).get(`/bills/${bill.id}/versions`); assert.equal(response.status, 200); assert.ok(response.body.data.some((row) => row.id === bill.id)); });
 test('15 amendment invoice number is explicitly versioned', async () => { const versioned = await db('bills').where({ parent_bill_id: bill.id }).first(); if (!versioned) return; assert.equal(versioned.invoice_number, `${bill.invoice_number}-V${versioned.bill_version}`.slice(0, 30)); });
 test('16 blocks chef amendment access', async () => { assert.equal((await request(app('chef')).post(`/bills/${bill.id}/amend`).send({})).status, 403); });
+test('17 lists tenant bills from the API and excludes bills from other restaurants', async () => {
+  const response = await request(app('waiter')).get('/bills');
+  assert.equal(response.status, 200);
+  assert.ok(response.body.data.some((row) => row.id === bill.id));
+  assert.equal(typeof response.body.data.find((row) => row.id === bill.id).total_amount, 'number');
+  const other = await db('restaurants').whereNot({ id: restaurantId }).first();
+  if (!other) return;
+  const foreignResponse = await request(app('waiter', other.id)).get('/bills');
+  assert.equal(foreignResponse.status, 200);
+  assert.equal(foreignResponse.body.data.some((row) => row.id === bill.id), false);
+});

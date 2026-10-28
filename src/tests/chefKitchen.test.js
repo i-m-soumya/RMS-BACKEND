@@ -60,7 +60,10 @@ async function fixture() {
 
 async function makeOrder({ statuses = ['confirmed', 'confirmed'], orderStatus = 'confirmed', reason = null, customerId = null, createdAt = new Date(), terminal = {} } = {}) {
   const orderId = uuidv4(); const sessionId = uuidv4(); const now = new Date(); customerId = customerId || customer.id;
-  await db('sessions').insert({ id: sessionId, restaurant_id: restaurant.id, table_id: table.id, opened_by_staff_id: waiter.id, join_code: String(Math.floor(1000 + Math.random() * 8999)), status: 'active', opened_at: now, created_at: now, updated_at: now });
+  const activeJoinCodes = new Set((await db('sessions').where({ restaurant_id: restaurant.id }).whereIn('status', ['active', 'bill_requested']).pluck('join_code')).map(String));
+  const joinCode = Array.from({ length: 9000 }, (_, index) => String(1000 + index)).find((candidate) => !activeJoinCodes.has(candidate));
+  assert.ok(joinCode, 'A unique active join code must be available for the test session');
+  await db('sessions').insert({ id: sessionId, restaurant_id: restaurant.id, table_id: table.id, opened_by_staff_id: waiter.id, join_code: joinCode, status: 'active', opened_at: now, created_at: now, updated_at: now });
   created.sessions.push(sessionId);
   await db('orders').insert({ id: orderId, restaurant_id: restaurant.id, session_id: sessionId, customer_id: customerId, placed_by: 'waiter', placed_by_staff_id: waiter.id, status: orderStatus, rejection_reason: reason, table_label: 'Test table', is_direct_order: 0, created_at: createdAt, updated_at: now, ...terminal });
   created.orders.push(orderId);

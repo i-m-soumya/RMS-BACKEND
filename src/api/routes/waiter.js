@@ -3,7 +3,7 @@ import { authenticateToken } from '../middleware/auth.js';
 import { requireRoles } from '../middleware/roles.js';
 import { getTableBoard, getWaiterSessionDetail, resetWaiterSession } from '../controllers/sessionController.js';
 import { createSession } from '../controllers/sessionController.js';
-import { getWaiterBillPreview, generateWaiterBill, recordBillPayment, amendBill, getBillVersions } from '../controllers/billController.js';
+import { getWaiterBillPreview, generateWaiterBill, recordBillPayment, amendBill, getBillVersions, listWaiterBills } from '../controllers/billController.js';
 import { confirmWaiterOrder, createWaiterDirectOrder, getPendingWaiterOrders, rejectWaiterOrder } from '../controllers/orderController.js';
 import { directOrderSchema, orderIdParamSchema } from '../validators/orders.js';
 import { validate } from '../middleware/validate.js';
@@ -15,6 +15,7 @@ router.get('/tables', authenticateToken, requireRoles(['waiter', 'restaurant_adm
 router.get('/sessions/:session_id', authenticateToken, requireRoles(['waiter', 'restaurant_admin']), validate(waiterSessionParamSchema, 'params'), getWaiterSessionDetail);
 router.get('/sessions/:session_id/bill-preview', authenticateToken, requireRoles(['waiter', 'restaurant_admin']), validate(waiterSessionParamSchema, 'params'), getWaiterBillPreview);
 router.post('/sessions/:session_id/generate-bill', authenticateToken, requireRoles(['waiter']), validate(waiterSessionParamSchema, 'params'), generateWaiterBill);
+router.get('/bills', authenticateToken, requireRoles(['waiter', 'restaurant_admin']), listWaiterBills);
 router.post('/bills/:bill_id/payment', authenticateToken, requireRoles(['waiter', 'restaurant_admin']), recordBillPayment);
 router.get('/bills/:bill_id/versions', authenticateToken, requireRoles(['waiter', 'restaurant_admin']), getBillVersions);
 router.post('/bills/:bill_id/amend', authenticateToken, requireRoles(['waiter', 'restaurant_admin']), amendBill);

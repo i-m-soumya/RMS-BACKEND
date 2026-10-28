@@ -298,6 +298,49 @@ export const recordBillPayment = async (req, res, next) => {
   } catch (error) { return next(error); }
 };
 
+export const listWaiterBills = async (req, res, next) => {
+  try {
+    const restaurantId = req.user.restaurantId;
+    if (!restaurantId) return res.status(403).json({ error: 'Restaurant context is required' });
+    const rows = await db('bills as b')
+      .join('sessions as s', function joinSession() {
+        this.on('s.id', '=', 'b.session_id').andOn('s.restaurant_id', '=', 'b.restaurant_id');
+      })
+      .leftJoin('tables as t', function joinTable() {
+        this.on('t.id', '=', 's.table_id').andOn('t.restaurant_id', '=', 'b.restaurant_id');
+      })
+      .where('b.restaurant_id', restaurantId)
+      .select(
+        'b.id',
+        'b.session_id',
+        'b.invoice_number',
+        'b.bill_version',
+        'b.subtotal',
+        'b.total_tax_amount',
+        'b.total_amount',
+        'b.payment_status',
+        'b.payment_method',
+        'b.is_active',
+        'b.created_at',
+        'b.paid_at',
+        't.table_number',
+      )
+      .orderBy('b.created_at', 'desc');
+    return res.json({
+      data: rows.map((bill) => ({
+        ...bill,
+        subtotal: Number(bill.subtotal),
+        total_tax_amount: Number(bill.total_tax_amount),
+        total_amount: Number(bill.total_amount),
+        bill_version: Number(bill.bill_version),
+        is_active: Boolean(bill.is_active),
+      })),
+    });
+  } catch (error) {
+    return next(error);
+  }
+};
+
 export const getBillVersions = async (req, res, next) => {
   try {
     const restaurantId = req.user.restaurantId;
