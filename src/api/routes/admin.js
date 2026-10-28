@@ -48,6 +48,7 @@ import { imageUpload } from '../middleware/imageUpload.js';
 import { getStaffActivity, updateKitchenOrderItemStatus, rejectChefOrder, rejectChefOrderItem, getChefShiftHistory } from '../controllers/staffController.js';
 import { getAdminDashboardSnapshot } from '../controllers/adminDashboardController.js';
 import { getRestaurantReports } from '../controllers/restaurantReportsController.js';
+import { listRecentRatings } from '../controllers/ratingController.js';
 import { restaurantReportsQuerySchema } from '../validators/restaurantReports.js';
 import {
   getRestaurantProfile,
@@ -101,6 +102,7 @@ router.get('/health', authenticateToken, requireRoles(['restaurant_admin', 'wait
 
 router.get('/dashboard/snapshot', authenticateToken, requireRoles(['restaurant_admin', 'waiter', 'chef']), getAdminDashboardSnapshot);
 router.get('/reports/v1', authenticateToken, requireRoles(['restaurant_admin']), validate(restaurantReportsQuerySchema, 'query'), getRestaurantReports);
+router.get('/ratings', authenticateToken, requireRoles(['restaurant_admin']), listRecentRatings);
 
 router.get('/settings/profile', authenticateToken, requireRoles(['restaurant_admin']), getRestaurantProfile);
 router.put('/settings/profile', authenticateToken, requireRoles(['restaurant_admin']), validate(restaurantProfileSchema), updateRestaurantProfile);

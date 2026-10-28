@@ -168,6 +168,12 @@ export const getRestaurantMenu = async (req, res, next) => {
         ...cat,
         items: availableItems.filter((item) => catItemIds.includes(item.id)).map((item) => ({
           ...item,
+          average_rating: item.show_ratings && Number(item.rating_count) >= Number(item.min_ratings_to_show)
+            ? Number(item.average_rating)
+            : null,
+          rating_count: item.show_ratings && Number(item.rating_count) >= Number(item.min_ratings_to_show)
+            ? Number(item.rating_count)
+            : 0,
           addons: addonsByItem.get(item.id) || [],
         })),
       };

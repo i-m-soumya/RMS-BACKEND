@@ -71,6 +71,6 @@
     { "name": "waiter payment", "role": "waiter", "method": "POST", "path": "/api/console/waiter/bills/{{bill_id}}/payment", "body": { "paymentMethod": "cash" }, "expectStatus": 200 },
     { "name": "waiter amend paid bill", "role": "waiter", "method": "POST", "path": "/api/console/waiter/bills/{{bill_id}}/amend", "body": {}, "expectStatus": 409 },
     { "name": "waiter reset closed session", "role": "waiter", "method": "POST", "path": "/api/console/waiter/sessions/{{sessionA}}/reset", "body": { "confirm": true }, "expectStatus": 404 },
-    { "name": "customer rating", "role": "public", "method": "POST", "path": "/api/restaurants/test-restaurant-a/rating", "body": { "rating": 5 }, "expectStatus": 201 }
+    { "name": "customer rating", "role": "public", "method": "POST", "path": "/api/restaurants/test-restaurant-a/sessions/{{sessionId}}/rating", "body": { "overall_rating": 5 }, "expectStatus": 201 }
   ]
 }

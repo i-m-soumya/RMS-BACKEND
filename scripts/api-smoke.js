@@ -3,7 +3,6 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const root = path.resolve(here, '..', '..');
 const configPath = process.argv[2] ? path.resolve(process.argv[2]) : path.join(here, 'api-smoke.config.json');
 const configuredRoles = ['platform_admin', 'restaurant_admin', 'waiter', 'chef'];
 const roleAliases = { platform_admin: 'platform_admin', restaurant_admin: 'adminA', waiter: 'waiterA', chef: 'chefA' };
@@ -56,6 +55,7 @@ async function send(baseUrl, method, requestPath, token, body, extraHeaders = {}
     method,
     headers: {
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...(extraHeaders['x-guest-token'] ? { Authorization: `Bearer ${extraHeaders['x-guest-token']}` } : {}),
       ...(body == null ? {} : { 'Content-Type': 'application/json' }),
       ...extraHeaders,
     },
@@ -153,10 +153,11 @@ async function main() {
     details,
     '',
   ].join('\n');
-  fs.mkdirSync(path.join(root, 'docs'), { recursive: true });
-  fs.writeFileSync(path.join(root, 'docs', 'smoke-findings.md'), report);
+  const docsDirectory = path.resolve(here, '..', 'docs');
+  fs.mkdirSync(docsDirectory, { recursive: true });
+  fs.writeFileSync(path.join(docsDirectory, 'smoke-findings.md'), report);
   for (const result of results) console.log(`${result.pass ? 'PASS' : 'FAIL'} ${result.name}: expected ${result.expected}, got ${result.actual}`);
-  console.log(`\n${results.length - failures.length}/${results.length} passed; findings written to docs/smoke-findings.md`);
+  console.log(`\n${results.length - failures.length}/${results.length} passed; findings written to backend/docs/smoke-findings.md`);
   if (failures.length) process.exitCode = 1;
 }
 

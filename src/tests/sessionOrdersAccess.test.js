@@ -26,9 +26,13 @@ function buildAccessApp({
     && record.expiresAt > now
     && record.restaurantId === restaurantId
   )) || null;
+  const lookupValidGuestToken = (token, now) => guestRecords.find((record) => (
+    record.token === token && record.expiresAt > now
+  )) || null;
   const authorize = createSessionOrdersAccess({
     findGuestSessionAccess: lookupGuestAccess,
     findCustomerSessionAccess: lookupCustomerAccess,
+    findValidGuestToken: lookupValidGuestToken,
     verifyCustomerToken: (token) => {
       const user = verifiedTokens[token];
       if (!user) throw new Error('Invalid token');
@@ -76,8 +80,8 @@ test('rejects missing, expired, and cross-session guest tokens', async () => {
 
   assert.equal(missing.status, 401);
   assert.equal(expired.status, 401);
-  assert.equal(crossSession.status, 401);
-  assert.equal(crossTenant.status, 401);
+  assert.equal(crossSession.status, 403);
+  assert.equal(crossTenant.status, 403);
 });
 
 test('allows a signed-in customer only when a live guest membership binds them to the session', async () => {

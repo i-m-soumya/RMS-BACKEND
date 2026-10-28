@@ -444,6 +444,13 @@ paths:
       responses:
         '200':
           description: Request handled by the corresponding route.
+  /api/admin/ratings:
+    get:
+      operationId: get_api_admin_ratings
+      summary: GET /api/admin/ratings
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
   /api/admin/reports/v1:
     get:
       operationId: get_api_admin_reports_v1
@@ -1388,6 +1395,24 @@ paths:
       parameters:
         - in: path
           name: slug
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+  /api/restaurants/{slug}/sessions/{id}/rating:
+    post:
+      operationId: post_api_restaurants_slug_sessions_id_rating
+      summary: POST /api/restaurants/{slug}/sessions/{id}/rating
+      parameters:
+        - in: path
+          name: slug
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: id
           required: true
           schema:
             type: string

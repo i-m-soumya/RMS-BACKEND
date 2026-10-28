@@ -25,9 +25,18 @@ function querySessionGuestAccess({ sessionId, now, token, customerId }) {
     .first();
 }
 
+function queryValidGuestToken(token, now) {
+  return db('customer_guest_tokens')
+    .where({ token })
+    .where('expires_at', '>', now)
+    .select('id')
+    .first();
+}
+
 export function createSessionOrdersAccess({
   findGuestSessionAccess,
   findCustomerSessionAccess,
+  findValidGuestToken = async () => null,
   verifyCustomerToken = verifyToken,
 }) {
   return async function requireSessionOrdersAccess(req, res, next) {
@@ -46,6 +55,10 @@ export function createSessionOrdersAccess({
       if (guestAccess) {
         req.sessionAccess = guestAccess;
         return next();
+      }
+
+      if (await findValidGuestToken(token, now)) {
+        return res.status(403).json({ error: 'Customer is not a member of this session' });
       }
 
       let customer;
@@ -75,4 +88,5 @@ export function createSessionOrdersAccess({
 export const requireSessionOrdersAccess = createSessionOrdersAccess({
   findGuestSessionAccess: (token, sessionId, now) => querySessionGuestAccess({ token, sessionId, now }),
   findCustomerSessionAccess: (customerId, sessionId, now) => querySessionGuestAccess({ customerId, sessionId, now }),
+  findValidGuestToken: queryValidGuestToken,
 });
