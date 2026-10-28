@@ -20,6 +20,64 @@ paths:
       responses:
         '200':
           description: Request handled by the corresponding route.
+  /api/admin/inventory/ingredients:
+    get:
+      operationId: get_api_admin_inventory_ingredients
+      summary: GET /api/admin/inventory/ingredients
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+    post:
+      operationId: post_api_admin_inventory_ingredients
+      summary: POST /api/admin/inventory/ingredients
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+  /api/admin/inventory/ingredients/{id}:
+    delete:
+      operationId: delete_api_admin_inventory_ingredients_id
+      summary: DELETE /api/admin/inventory/ingredients/{id}
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+    put:
+      operationId: put_api_admin_inventory_ingredients_id
+      summary: PUT /api/admin/inventory/ingredients/{id}
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+  /api/admin/inventory/ingredients/{id}/adjust:
+    post:
+      operationId: post_api_admin_inventory_ingredients_id_adjust
+      summary: POST /api/admin/inventory/ingredients/{id}/adjust
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+  /api/admin/inventory/movements:
+    get:
+      operationId: get_api_admin_inventory_movements
+      summary: GET /api/admin/inventory/movements
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
   /api/admin/kitchen/order-items/{id}/status:
     patch:
       operationId: patch_api_admin_kitchen_order_items_id_status
