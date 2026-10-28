@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { validate } from '../api/middleware/validate.js';
-import { restaurantTableParamSchema } from '../api/validators/restaurants.js';
+import { restaurantOrderParamSchema, restaurantTableParamSchema } from '../api/validators/restaurants.js';
 
 test('restaurant table param validation preserves tableNumber in request params', () => {
   const parsed = restaurantTableParamSchema.safeParse({ slug: 'burger-co', tableNumber: '1' });
@@ -30,6 +30,17 @@ test('restaurant table param validation preserves tableNumber in request params'
   assert.equal(nextCalled, true);
   assert.equal(req.params.slug, 'burger-co');
   assert.equal(req.params.tableNumber, '1');
+});
+
+test('restaurant order param validation preserves orderId in request params', () => {
+  const params = {
+    slug: 'burger-co',
+    orderId: 'd36aa5b8-ec30-4267-9b09-1b02b82d246f',
+  };
+  const parsed = restaurantOrderParamSchema.safeParse(params);
+
+  assert.equal(parsed.success, true);
+  assert.equal(parsed.data.orderId, params.orderId);
 });
 
 test('session_members inserts match the live schema and omit non-existent timestamp columns', () => {

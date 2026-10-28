@@ -454,7 +454,7 @@ export const rejectWaiterOrder = async (req, res, next) => {
     const staffId = req.user.id;
     const { order_id: orderId } = req.params;
     const result = await db.transaction(async (trx) => {
-      const [order] = await trx('orders').where({ id: orderId, restaurant_id: restaurantId }).forUpdate().first();
+      const order = await trx('orders').where({ id: orderId, restaurant_id: restaurantId }).forUpdate().first();
       if (!order) { const error = new Error('Order not found'); error.status = 404; throw error; }
       if (order.status !== 'pending') { const error = new Error('Only pending orders can be rejected'); error.status = 409; throw error; }
       const now = new Date();

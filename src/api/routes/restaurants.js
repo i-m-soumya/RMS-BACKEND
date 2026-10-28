@@ -13,6 +13,7 @@ import {
 import { validate } from '../middleware/validate.js';
 import {
   slugParamSchema,
+  restaurantOrderParamSchema,
   restaurantTableParamSchema,
   tableParamSchema,
 } from '../validators/restaurants.js';
@@ -24,7 +25,7 @@ router.get('/:slug/table/:tableNumber', validate(restaurantTableParamSchema, 'pa
 router.get('/:slug/table/:tableNumber/session', validate(restaurantTableParamSchema, 'params'), getTableSession);
 router.post('/:slug/table/:tableNumber/guest-token', validate(restaurantTableParamSchema, 'params'), createGuestToken);
 router.post('/:slug/order', validate(slugParamSchema, 'params'), createCustomerOrder);
-router.get('/:slug/order/:orderId', validate(slugParamSchema, 'params'), getOrderStatus);
+router.get('/:slug/order/:orderId', validate(restaurantOrderParamSchema, 'params'), getOrderStatus);
 router.get('/:slug/orders/active', validate(slugParamSchema, 'params'), getCustomerOrders);
 router.post('/:slug/bill-request', validate(slugParamSchema, 'params'), requestBill);
 router.get('/:slug', validate(slugParamSchema, 'params'), getRestaurant);

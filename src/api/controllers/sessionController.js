@@ -258,7 +258,7 @@ export const resetWaiterSession = async (req, res, next) => {
     if (req.body?.confirm !== true) return res.status(400).json({ error: 'confirm: true is required' });
     const force = req.body?.force === true;
     const result = await db.transaction(async (trx) => {
-      const [session] = await trx('sessions').where({ id: sessionId, restaurant_id: restaurantId }).forUpdate().first();
+      const session = await trx('sessions').where({ id: sessionId, restaurant_id: restaurantId }).forUpdate().first();
       if (!session) { const error = new Error('Session not found'); error.status = 404; throw error; }
       if (session.status === 'closed') { const error = new Error('Session is already closed'); error.status = 404; throw error; }
       const activeOrders = await trx('orders').where({ session_id: sessionId, restaurant_id: restaurantId }).whereIn('status', ['pending', 'confirmed', 'preparing', 'ready']).select('id');
@@ -312,7 +312,7 @@ export const joinSessionByTable = async (req, res, next) => {
     if (!table) {
       return res.status(404).json({ error: 'Table not found' });
     }
-    
+
     // Customers may join an open session, but only staff may start one.
     let [session] = await db('sessions')
       .where({ table_id: targetTableId, status: 'active' })
@@ -379,6 +379,12 @@ export const createSession = async (req, res, next) => {
     if (!table) {
       return res.status(404).json({ error: 'Table not found' });
     }
+
+    const activeSession = await db('sessions')
+      .where({ restaurant_id: restaurantId, table_id })
+      .whereIn('status', ['active', 'bill_requested'])
+      .first();
+    if (activeSession) return res.status(409).json({ code: 'SESSION_ALREADY_OPEN', error: 'This table already has an open session.' });
 
     const sessionId = uuidv4();
     let createdSession;

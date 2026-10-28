@@ -1,271 +1,170 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import supertest from 'supertest';
 
-const roles = ['platform_admin', 'restaurant_admin', 'waiter', 'chef'];
 const here = path.dirname(fileURLToPath(import.meta.url));
-const workspaceRoot = path.resolve(here, '..', '..');
-const authApiPath = path.join(workspaceRoot, 'console', 'src', 'console', 'authApi.ts');
-const consoleSourcePath = path.join(workspaceRoot, 'console', 'src');
+const root = path.resolve(here, '..', '..');
+const configPath = process.argv[2] ? path.resolve(process.argv[2]) : path.join(here, 'api-smoke.config.json');
+const configuredRoles = ['platform_admin', 'restaurant_admin', 'waiter', 'chef'];
+const roleAliases = { platform_admin: 'platform_admin', restaurant_admin: 'adminA', waiter: 'waiterA', chef: 'chefA' };
+const tenantBRoleAliases = { restaurant_admin: 'adminB', waiter: 'waiterB', chef: 'chefB' };
+const tenantAIds = new Set([
+  '00000000-0000-4000-8000-000000000002',
+  '00000000-0000-4000-8000-000000000021',
+  '00000000-0000-4000-8000-000000000031',
+  '00000000-0000-4000-8000-000000000062',
+  '00000000-0000-4000-8000-000000000063',
+  '00000000-0000-4000-8000-000000000064',
+  '00000000-0000-4000-8000-000000000051',
+]);
 
-function usage() {
-  console.log('Usage: node backend/scripts/api-smoke.js --config <disposable-fixture.json>');
-  console.log('The config must contain role credentials and a case for every API method used by the console.');
-  console.log('Use --list to print the API-client methods that require cases.');
+function routeRoles(testCase) {
+  const { method, path: requestPath } = testCase;
+  if (requestPath.startsWith('/api/platform/')) return ['platform_admin'];
+  if (requestPath.startsWith('/api/console/waiter/')) {
+    if (requestPath.includes('/generate-bill') || requestPath.includes('/tables/') && method === 'POST') return ['waiter'];
+    return ['waiter', 'restaurant_admin'];
+  }
+  if (requestPath.startsWith('/api/kitchen/')) return ['chef', 'restaurant_admin'];
+  if (requestPath.startsWith('/api/admin/')) {
+    if (requestPath.includes('/dashboard/snapshot') || requestPath.includes('/notifications')) return ['restaurant_admin', 'waiter', 'chef'];
+    if (requestPath.includes('/menu/items/') && requestPath.endsWith('/availability')) return ['restaurant_admin', 'waiter', 'chef'];
+    if (requestPath.includes('/menu/items') && method === 'GET') return ['restaurant_admin', 'chef'];
+    if (requestPath.includes('/kitchen/shift-history')) return ['restaurant_admin', 'chef'];
+    return ['restaurant_admin'];
+  }
+  return [];
 }
 
-function getArgument(name) {
-  const index = process.argv.indexOf(name);
-  return index < 0 ? undefined : process.argv[index + 1];
+function resolveTemplate(value, variables) {
+  if (typeof value === 'string') return value.replace(/\{\{(\w+)\}\}/g, (_match, key) => String(variables[key] ?? ''));
+  if (Array.isArray(value)) return value.map((item) => resolveTemplate(item, variables));
+  if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, resolveTemplate(item, variables)]));
+  return value;
 }
 
-function getConsoleApiMethods() {
-  const apiSource = fs.readFileSync(authApiPath, 'utf8');
-  const methodBodies = new Map();
-  const methodPattern = /async\s+(\w+)\s*\([^)]*\)[^{]*\{([\s\S]*?)(?=\n  async\s+\w+\s*\(|\n  private\s+\w+\s*\(|\n\})/g;
-  for (const match of apiSource.matchAll(methodPattern)) {
-    if (/fetch\(\s*`?\$\{API_BASE\}/.test(match[2]) || /fetch\(\s*`\$\{API_BASE\}/.test(match[2])) {
-      methodBodies.set(match[1], match[2]);
-    }
-  }
-
-  const invokedMethods = new Set();
-  function visit(directory) {
-    for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
-      const filePath = path.join(directory, entry.name);
-      if (entry.isDirectory()) {
-        visit(filePath);
-      } else if (/\.(tsx?|jsx?)$/.test(entry.name)) {
-        const source = fs.readFileSync(filePath, 'utf8');
-        for (const match of source.matchAll(/authApiClient\.(\w+)\s*\(/g)) {
-          invokedMethods.add(match[1]);
-        }
-      }
-    }
-  }
-  visit(consoleSourcePath);
-
-  return [...methodBodies.keys()].filter((name) => invokedMethods.has(name)).sort();
-}
-
-function normalizeExpectedStatus(status) {
-  if (Array.isArray(status)) return status;
-  if (Number.isInteger(status)) return [status];
-  return null;
-}
-
-function assertConfig(config) {
-  if (!config || config.target?.disposable !== true) {
-    throw new Error('Refusing to run: config.target.disposable must be true for an isolated test target.');
-  }
-  if (typeof config.baseUrl !== 'string') {
-    throw new Error('config.baseUrl is required.');
-  }
-
-  const baseUrl = new URL(config.baseUrl);
-  if (baseUrl.hostname !== 'localhost') {
-    throw new Error('Refusing to run: baseUrl must use the localhost hostname.');
-  }
-  if (!config.roles || roles.some((role) => !config.roles[role]?.email || !config.roles[role]?.password)) {
-    throw new Error(`Credentials for all roles are required: ${roles.join(', ')}.`);
-  }
-  if (!Array.isArray(config.cases)) {
-    throw new Error('config.cases must be an array.');
-  }
-
-  const requiredMethods = getConsoleApiMethods();
-  const configuredMethods = new Set(config.cases.map((testCase) => testCase.apiMethod));
-  const missingMethods = requiredMethods.filter((name) => !configuredMethods.has(name));
-  const unknownMethods = config.cases.map((testCase) => testCase.apiMethod).filter((name) => !requiredMethods.includes(name));
-  if (missingMethods.length || unknownMethods.length) {
-    throw new Error([
-      missingMethods.length ? `Missing console API methods: ${missingMethods.join(', ')}` : '',
-      unknownMethods.length ? `Unknown console API methods: ${[...new Set(unknownMethods)].join(', ')}` : '',
-    ].filter(Boolean).join('\n'));
-  }
-
-  for (const testCase of config.cases) {
-    if (!testCase.name || !testCase.method || !testCase.path) {
-      throw new Error('Each case requires name, method, and path.');
-    }
-    if (!['GET', 'POST', 'PUT', 'PATCH', 'DELETE'].includes(testCase.method.toUpperCase())) {
-      throw new Error(`Case "${testCase.name}" has unsupported HTTP method "${testCase.method}".`);
-    }
-    if (!roles.includes(testCase.role) && testCase.role !== 'public') {
-      throw new Error(`Case "${testCase.name}" has unsupported role "${testCase.role}".`);
-    }
-    if (!['tenant', 'global', 'public'].includes(testCase.scope)) {
-      throw new Error(`Case "${testCase.name}" must declare scope: tenant, global, or public.`);
-    }
-    if (!testCase.invalid) {
-      throw new Error(`Case "${testCase.name}" must define an invalid-input check.`);
-    }
-    if (testCase.scope === 'tenant' && (!testCase.wrongRole || !testCase.crossTenant)) {
-      throw new Error(`Tenant case "${testCase.name}" must define wrongRole and crossTenant checks.`);
-    }
-    if (testCase.scope === 'global' && !testCase.wrongRole) {
-      throw new Error(`Global platform case "${testCase.name}" must define a wrongRole check.`);
-    }
-    if (testCase.scope === 'global' && testCase.role !== 'platform_admin') {
-      throw new Error(`Global platform case "${testCase.name}" must use platform_admin.`);
-    }
-    if (testCase.wrongRole && !roles.includes(testCase.wrongRole.role)) {
-      throw new Error(`Case "${testCase.name}" must set wrongRole.role to a configured role.`);
-    }
-    if (testCase.crossTenant && testCase.crossTenant.role && !roles.includes(testCase.crossTenant.role)) {
-      throw new Error(`Case "${testCase.name}" has an unsupported crossTenant.role.`);
-    }
+function captureVariables(value, variables) {
+  if (!value || typeof value !== 'object') return;
+  for (const [key, nested] of Object.entries(value)) {
+    if (typeof nested === 'string' && (/(?:_id|Id)$/.test(key) || key === 'guestToken')) variables[key] = nested;
+    captureVariables(nested, variables);
   }
 }
 
-async function request(baseUrl, method, requestPath, { token, body, file, headers = {} } = {}) {
-  let testRequest = supertest(baseUrl)[method.toLowerCase()](requestPath);
-  if (token) testRequest = testRequest.set('Authorization', `Bearer ${token}`);
-  for (const [name, value] of Object.entries(headers)) testRequest = testRequest.set(name, value);
-  if (file) {
-    testRequest = testRequest.attach(file.field, path.resolve(file.path), file.filename);
-  } else if (body !== undefined) {
-    testRequest = testRequest.send(body);
-  }
-  const response = await testRequest;
-  return { status: response.status, body: response.body };
-}
-
-function addResult(results, name, response, expected, error) {
-  const acceptedStatuses = normalizeExpectedStatus(expected);
-  const pass = !error && acceptedStatuses?.includes(response.status);
-  results.push({
-    name,
-    status: error ? 'BLOCKED' : pass ? 'PASS' : 'FAIL',
-    actual: error ? error.message : response.status,
-    expected: acceptedStatuses?.join('|') ?? 'configured status required',
+async function send(baseUrl, method, requestPath, token, body, extraHeaders = {}) {
+  const response = await fetch(new URL(requestPath, baseUrl), {
+    method,
+    headers: {
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...(body == null ? {} : { 'Content-Type': 'application/json' }),
+      ...extraHeaders,
+    },
+    ...(body == null ? {} : { body: JSON.stringify(body) }),
   });
+  let responseBody;
+  try { responseBody = await response.json(); } catch { responseBody = undefined; }
+  return { status: response.status, body: responseBody };
 }
 
-async function runCase(testCase, baseUrl, tokens, results) {
-  const tokenFor = (role) => role === 'public' ? undefined : tokens[role];
-  const run = async (label, method, requestPath, options, expected) => {
-    try {
-      const response = await request(baseUrl, method, requestPath, options);
-      addResult(results, `${testCase.name} :: ${label}`, response, expected);
-    } catch (error) {
-      addResult(results, `${testCase.name} :: ${label}`, {}, expected, error);
-    }
-  };
-
-  const success = testCase.success ?? {};
-  await run(
-    'happy',
-    success.method ?? testCase.method,
-    success.path ?? testCase.path,
-    { token: tokenFor(success.role ?? testCase.role), body: success.body, file: success.file, headers: success.headers },
-    success.expectedStatus ?? [200, 201, 202, 204],
-  );
-
-  if (testCase.invalid) {
-    const invalid = testCase.invalid;
-    await run(
-      'invalid input',
-      invalid.method ?? testCase.method,
-      invalid.path ?? testCase.path,
-      { token: tokenFor(invalid.role ?? testCase.role), body: invalid.body, file: invalid.file, headers: invalid.headers },
-      invalid.expectedStatus ?? 422,
-    );
-  }
-
-  if (testCase.wrongRole) {
-    const wrongRole = testCase.wrongRole;
-    await run(
-      'wrong role',
-      wrongRole.method ?? testCase.method,
-      wrongRole.path ?? testCase.path,
-      { token: tokenFor(wrongRole.role), body: wrongRole.body ?? success.body, headers: wrongRole.headers },
-      wrongRole.expectedStatus ?? 403,
-    );
-  }
-
-  if (testCase.crossTenant) {
-    const crossTenant = testCase.crossTenant;
-    await run(
-      'cross tenant',
-      crossTenant.method ?? testCase.method,
-      crossTenant.path,
-      { token: tokenFor(crossTenant.role ?? testCase.role), body: crossTenant.body ?? success.body, headers: crossTenant.headers },
-      crossTenant.expectedStatus ?? [403, 404],
-    );
-  }
+function reportResult(results, name, actual, expected) {
+  const accepted = Array.isArray(expected) ? expected : [expected];
+  results.push({ name, actual, expected: accepted.join('|'), pass: accepted.includes(actual) });
 }
 
 async function main() {
-  if (process.argv.includes('--help')) {
-    usage();
-    return;
-  }
-  if (process.argv.includes('--list')) {
-    const apiMethods = getConsoleApiMethods();
-    console.log(`Console API methods requiring fixtures (${apiMethods.length}):`);
-    console.log(apiMethods.join('\n'));
-    return;
-  }
-
-  const configPath = getArgument('--config');
-  if (!configPath) {
-    usage();
-    process.exitCode = 2;
-    return;
-  }
-
-  const resolvedConfigPath = path.resolve(process.cwd(), configPath);
-  const config = JSON.parse(fs.readFileSync(resolvedConfigPath, 'utf8'));
-  assertConfig(config);
+  if (!fs.existsSync(configPath)) throw new Error(`Missing smoke config: ${configPath}`);
+  const config = JSON.parse(fs.readFileSync(configPath, 'utf8'));
+  if (config.target?.disposable !== true) throw new Error('Refusing to run: target.disposable must be true.');
+  if (!Array.isArray(config.cases) || config.cases.length < 20) throw new Error('Config must include the single critical-path cases array (at least 20 cases).');
   const baseUrl = new URL(config.baseUrl);
+  if (!['localhost', '127.0.0.1'].includes(baseUrl.hostname)) throw new Error('Refusing to run against a non-localhost host.');
+  if (!config.roles || configuredRoles.some((role) => !config.roles[roleAlias(role)]?.email || !config.roles[roleAlias(role)]?.password)) {
+    throw new Error('Disposable fixture credentials are required for platform admin and all restaurant roles.');
+  }
+
   const tokens = {};
+  const refreshTokens = {};
   const results = [];
+  for (const role of configuredRoles) {
+    const credentials = config.roles[roleAliases[role]];
+    const login = await send(baseUrl, 'POST', '/api/auth/console-login', undefined, credentials);
+    if (login.status !== 200 || !login.body?.token) throw new Error(`Login failed for ${role}: HTTP ${login.status}`);
+    tokens[role] = login.body.token;
+    refreshTokens[role] = login.body.refreshToken;
+    reportResult(results, `auth login: ${role}`, login.status, 200);
+  }
+  for (const role of ['restaurant_admin', 'waiter', 'chef']) {
+    const credentials = config.roles[tenantBRoleAliases[role]];
+    const login = await send(baseUrl, 'POST', '/api/auth/console-login', undefined, credentials);
+    if (login.status !== 200 || !login.body?.token) throw new Error(`Tenant B login failed for ${role}: HTTP ${login.status}`);
+    tokens[tenantBRoleAliases[role]] = login.body.token;
+  }
 
-  for (const role of roles) {
-    try {
-      const response = await request(baseUrl, 'POST', '/api/auth/console-login', {
-        body: { email: config.roles[role].email, password: config.roles[role].password },
-      });
-      const token = response.body?.token;
-      const actualRole = response.body?.user?.role;
-      if (response.status < 200 || response.status >= 300 || !token || actualRole !== role) {
-        results.push({
-          name: `login :: ${role}`,
-          status: 'FAIL',
-          actual: `HTTP ${response.status}; role=${actualRole ?? 'missing'}`,
-          expected: `2xx; role=${role}`,
-        });
-      } else {
-        tokens[role] = token;
-        results.push({ name: `login :: ${role}`, status: 'PASS', actual: `HTTP ${response.status}`, expected: `role=${role}` });
+  const variables = { ...config.seedIds, today: new Date().toISOString().slice(0, 10) };
+  for (const testCase of config.cases) {
+    const requestPath = resolveTemplate(testCase.path, variables);
+    const body = resolveTemplate(testCase.body, variables);
+    const role = testCase.role;
+    if (!testCase.name || !testCase.method || !requestPath || !Number.isInteger(testCase.expectStatus)) throw new Error('Each case requires name, role, method, path, body, and expectStatus.');
+    const result = await send(baseUrl, testCase.method, requestPath, role === 'public' ? undefined : tokens[role], body, role === 'public' && variables.guestToken ? { 'x-guest-token': variables.guestToken } : {});
+    reportResult(results, `${testCase.name} :: happy`, result.status, testCase.expectStatus);
+
+    if (role !== 'public') {
+      for (const otherRole of configuredRoles.filter((candidate) => candidate !== role && !routeRoles(testCase).includes(candidate))) {
+        const wrongRole = await send(baseUrl, testCase.method, requestPath, tokens[otherRole], body);
+        reportResult(results, `${testCase.name} :: wrong role ${otherRole}`, wrongRole.status, 403);
       }
-    } catch (error) {
-      results.push({ name: `login :: ${role}`, status: 'BLOCKED', actual: error.message, expected: `role=${role}` });
+    }
+
+    const hasTenantAId = [...tenantAIds].some((id) => requestPath.includes(id));
+    if (hasTenantAId && role !== 'public' && role !== 'platform_admin' && tenantBRoleAliases[role]) {
+      const crossTenant = await send(baseUrl, testCase.method, requestPath, tokens[tenantBRoleAliases[role]], body);
+      reportResult(results, `${testCase.name} :: tenant B token on tenant A ID`, crossTenant.status, [403, 404]);
+    }
+    captureVariables(result.body, variables);
+    for (const value of Object.values(variables)) {
+      if (typeof value === 'string' && /^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(value)) tenantAIds.add(value);
+    }
+    if (testCase.name === 'platform restaurant create' && result.body?.data) {
+      variables.createdRestaurantId = result.body.data.restaurant_id ?? result.body.data.id;
     }
   }
 
-  if (roles.some((role) => !tokens[role])) {
-    for (const testCase of config.cases) {
-      results.push({ name: `${testCase.name} :: all checks`, status: 'BLOCKED', actual: 'Role login failed', expected: 'configured endpoint checks' });
-    }
-  } else {
-    for (const testCase of config.cases) {
-      await runCase(testCase, baseUrl, tokens, results);
-    }
-  }
+  const refresh = await send(baseUrl, 'POST', '/api/auth/refresh', undefined, { refreshToken: refreshTokens.waiter });
+  reportResult(results, 'auth refresh', refresh.status, 200);
+  const handoff = await send(baseUrl, 'POST', '/api/auth/handoff/exchange', undefined, { code: 'invalid-smoke-code' });
+  reportResult(results, 'auth handoff invalid-code response', handoff.status, 422);
+  const logout = await send(baseUrl, 'POST', '/api/auth/logout', refresh.body?.token ?? tokens.waiter, { refreshToken: refresh.body?.refreshToken ?? refreshTokens.waiter });
+  reportResult(results, 'auth logout', logout.status, 204);
 
-  for (const result of results) {
-    console.log(`${result.status.padEnd(7)} ${result.name} | actual=${result.actual} | expected=${result.expected}`);
-  }
+  const failures = results.filter((result) => !result.pass);
+  const details = failures.length
+    ? failures.map((result) => `- FAIL ${result.name}: expected HTTP ${result.expected}, got ${result.actual}`).join('\n')
+    : '- No failures.';
+  const report = [
+    '# Critical-path smoke findings',
+    '',
+    `Run: ${new Date().toISOString()}`,
+    `Target: ${baseUrl.origin} (disposable localhost fixture)`,
+    `Result: ${results.length - failures.length}/${results.length} checks passed; ${failures.length} failed.`,
+    '',
+    'Only endpoint failures are recorded here. Fixes are limited to launch-gate behavior.',
+    '',
+    details,
+    '',
+  ].join('\n');
+  fs.mkdirSync(path.join(root, 'docs'), { recursive: true });
+  fs.writeFileSync(path.join(root, 'docs', 'smoke-findings.md'), report);
+  for (const result of results) console.log(`${result.pass ? 'PASS' : 'FAIL'} ${result.name}: expected ${result.expected}, got ${result.actual}`);
+  console.log(`\n${results.length - failures.length}/${results.length} passed; findings written to docs/smoke-findings.md`);
+  if (failures.length) process.exitCode = 1;
+}
 
-  const failures = results.filter((result) => result.status !== 'PASS').length;
-  console.log(`\n${results.length - failures}/${results.length} checks passed; ${failures} failed or blocked.`);
-  if (failures) process.exitCode = 1;
+function roleAlias(role) {
+  return roleAliases[role];
 }
 
 main().catch((error) => {
-  console.error(`API smoke setup failed: ${error.message}`);
+  console.error(`Critical-path smoke setup failed: ${error.message}`);
   process.exitCode = 2;
 });

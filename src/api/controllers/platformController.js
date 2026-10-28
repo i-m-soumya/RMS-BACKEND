@@ -1,5 +1,5 @@
 import bcrypt from 'bcrypt';
-//import archiver from 'archiver';
+import { ZipArchive } from 'archiver';
 import { v4 as uuidv4 } from 'uuid';
 import db from '../../db/connection.js';
 import { sendAdminCredentialsEmail } from '../../services/emailService.js';
@@ -487,7 +487,7 @@ export const downloadRestaurantQrBatchZip = async (req, res, next) => {
     res.setHeader('Content-Type', 'application/zip');
     res.setHeader('Content-Disposition', `attachment; filename="${restaurant.slug}-table-qrs.zip"`);
 
-    const archive = archiver('zip', { zlib: { level: 9 } });
+    const archive = new ZipArchive({ zlib: { level: 9 } });
     archive.on('error', (error) => {
       next(error);
     });
