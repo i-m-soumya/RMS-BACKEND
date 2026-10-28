@@ -29,11 +29,15 @@ function toBillItem(orderItem, menuItem) {
 }
 
 function itemStatusForBill(status) {
-  return status !== 'rejected';
+  return !['rejected', 'excluded_from_bill'].includes(status);
 }
 
 function billableItems(items) {
   return items.filter((item) => itemStatusForBill(item.status));
+}
+
+function isBillableOrder(order) {
+  return order.status === 'served';
 }
 
 async function getSessionOrderItems(sessionId) {
@@ -188,8 +192,8 @@ export const generateWaiterBill = async (req, res, next) => {
       const items = orderIds.length ? await trx('order_items').whereIn('order_id', orderIds).orderBy('created_at', 'asc') : [];
       const itemIds = items.map((item) => item.id);
       const addons = itemIds.length ? await trx('order_item_addons').whereIn('order_item_id', itemIds) : [];
-      const includedIds = new Set(requestedIncludedOrderIds || orders.filter((order) => order.status === 'served').map((order) => order.id));
-      const includedOrders = orders.filter((order) => includedIds.has(order.id) && order.status === 'served');
+      const includedIds = new Set(requestedIncludedOrderIds || orders.filter(isBillableOrder).map((order) => order.id));
+      const includedOrders = orders.filter((order) => includedIds.has(order.id) && isBillableOrder(order));
       const subtotal = Number(includedOrders.reduce((sum, order) => sum + billableItems(items.filter((item) => item.order_id === order.id)).reduce((itemSum, item) => itemSum + Number(item.subtotal || 0), 0), 0).toFixed(2));
       const cgstRate = Number(taxConfig?.cgst_rate || 0);
       const sgstRate = Number(taxConfig?.sgst_rate || 0);
@@ -240,7 +244,7 @@ export const generateWaiterBill = async (req, res, next) => {
 
       for (const order of orders) {
         const isIncluded = includedOrders.some((includedOrder) => includedOrder.id === order.id);
-        await trx('bill_orders').insert({ id: uuidv4(), bill_id: billId, order_id: order.id, inclusion_status: isIncluded ? 'included' : 'excluded', excluded_reason: isIncluded ? null : (order.status === 'rejected' ? 'Order rejected' : 'Not served at bill generation'), created_at: new Date() });
+        await trx('bill_orders').insert({ id: uuidv4(), bill_id: billId, order_id: order.id, inclusion_status: isIncluded ? 'included' : 'excluded', excluded_reason: isIncluded ? null : (['rejected', 'excluded_from_bill'].includes(order.status) ? `Order ${order.status.replaceAll('_', ' ')}` : 'Not served at bill generation'), created_at: new Date() });
         if (!isIncluded) continue;
         for (const item of items.filter((candidate) => candidate.order_id === order.id && itemStatusForBill(candidate.status))) {
           const itemAddons = addons.filter((addon) => addon.order_item_id === item.id);
@@ -315,12 +319,13 @@ export const amendBill = async (req, res, next) => {
       if (!source.is_active) { const error = new Error('Only the active bill can be amended'); error.status = 409; throw error; }
       if (source.payment_status === 'paid') { const error = new Error('Paid bills cannot be amended'); error.status = 409; throw error; }
       const orders = await trx('orders').where({ session_id: source.session_id, restaurant_id: restaurantId });
-      const included = orders.filter((order) => (selectedOrderIds ? selectedOrderIds.includes(order.id) : order.status === 'served'));
+      const included = orders.filter((order) => (selectedOrderIds ? selectedOrderIds.includes(order.id) : isBillableOrder(order)) && isBillableOrder(order));
       const orderIds = included.map((order) => order.id);
       const items = orderIds.length ? await trx('order_items').whereIn('order_id', orderIds) : [];
-      const itemIds = items.map((item) => item.id);
+      const includedItems = billableItems(items);
+      const itemIds = includedItems.map((item) => item.id);
       const addons = itemIds.length ? await trx('order_item_addons').whereIn('order_item_id', itemIds) : [];
-      const subtotal = Number(items.reduce((sum, item) => sum + Number(item.subtotal || 0), 0).toFixed(2));
+      const subtotal = Number(includedItems.reduce((sum, item) => sum + Number(item.subtotal || 0), 0).toFixed(2));
       const tax = await trx('restaurant_tax_config').where({ restaurant_id: restaurantId }).first();
       const cgstRate = Number(tax?.cgst_rate || 0); const sgstRate = Number(tax?.sgst_rate || 0);
       const cgstAmount = Number((subtotal * cgstRate / 100).toFixed(2)); const sgstAmount = Number((subtotal * sgstRate / 100).toFixed(2));
@@ -334,7 +339,7 @@ export const amendBill = async (req, res, next) => {
         const isIncluded = included.some((candidate) => candidate.id === order.id);
         await trx('bill_orders').insert({ id: uuidv4(), bill_id: billId, order_id: order.id, inclusion_status: isIncluded ? 'included' : 'excluded', excluded_reason: isIncluded ? null : 'Not included in amended bill', created_at: now });
       }
-      for (const item of items) {
+      for (const item of includedItems) {
         const itemAddons = addons.filter((addon) => addon.order_item_id === item.id); const addonTotal = itemAddons.reduce((sum, addon) => sum + Number(addon.addon_price_snapshot) * Number(addon.quantity || 1), 0); const lineId = uuidv4();
         await trx('bill_line_items').insert({ id: lineId, bill_id: billId, order_id: item.order_id, order_item_id: item.id, item_name: item.item_name_snapshot, mrp: item.mrp_snapshot, unit_price: item.unit_price_snapshot, discount_amount: item.discount_amount_snapshot || 0, discount_percentage: item.discount_percentage_snapshot || 0, quantity: item.quantity, item_subtotal: item.subtotal, addons_total: addonTotal, line_total: Number(item.subtotal) + addonTotal, created_at: now });
         for (const addon of itemAddons) await trx('bill_line_item_addons').insert({ id: uuidv4(), bill_line_item_id: lineId, addon_name: addon.addon_name_snapshot, addon_price: addon.addon_price_snapshot, quantity: addon.quantity, addon_line_total: Number(addon.addon_price_snapshot) * Number(addon.quantity || 1), created_at: now });

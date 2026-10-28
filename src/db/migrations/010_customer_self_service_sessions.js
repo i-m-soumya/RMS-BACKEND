@@ -48,7 +48,7 @@ export async function up() {
         ADD COLUMN \`join_code_active\` varchar(45)
           GENERATED ALWAYS AS (
             (CASE WHEN (\`status\` <> 'closed') THEN CONCAT(\`restaurant_id\`, '||', \`join_code\`) ELSE NULL END)
-          ) STORED,
+          ) VIRTUAL,
         ADD UNIQUE KEY \`uq_sessions_join_code_active\` (\`join_code_active\`)
     `);
   }

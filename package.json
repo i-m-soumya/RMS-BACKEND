@@ -8,7 +8,7 @@
     "dev": "nodemon server.js",
     "migrate": "node src/db/migrations/runMigrations.js",
     "seed:marketing-dev": "node src/db/seeds/marketingDevSeed.js",
-    "test": "node --test \"src/tests/*.test.js\""
+    "test": "node scripts/test.js"
   },
   "dependencies": {
     "archiver": "^8.0.0",

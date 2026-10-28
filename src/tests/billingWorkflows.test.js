@@ -17,6 +17,7 @@ let originalLineItems;
 let originalAddons;
 let originalBillOrders;
 let fixtureCreated = false;
+let fixtureBillCreated = false;
 let fixtureRestaurantId;
 let fixtureFloorId;
 let fixtureTableId;
@@ -50,10 +51,11 @@ async function chooseFixture() {
       await db('sessions').insert({ id: fixtureSessionId, restaurant_id: fixtureRestaurantId, table_id: fixtureTableId, opened_by_staff_id: fixtureStaffIds[0], status: 'active', join_code: String(Math.floor(1000 + Math.random() * 8999)), created_at: new Date(), updated_at: new Date() });
       session = { session_id: fixtureSessionId, restaurant_id: fixtureRestaurantId, name: 'Billing Test Restaurant', legal_name: 'Billing Test Restaurant', address: 'Test address' };
       staff = { id: fixtureStaffIds[0] }; waiter = { id: fixtureStaffIds[0] }; admin = { id: fixtureStaffIds[1] }; chef = { id: fixtureStaffIds[2] };
+      fixtureCreated = true;
     }
     bill = { id: uuidv4(), restaurant_id: session.restaurant_id, session_id: session.session_id, bill_version: 1, invoice_number: `TEST-${Date.now()}`, generated_by_staff_id: staff.id, restaurant_name_snapshot: session.name, restaurant_legal_name_snapshot: session.legal_name, restaurant_address_snapshot: session.registered_address || session.address || 'Test address', restaurant_gstin_snapshot: session.gstin, restaurant_sac_code_snapshot: session.sac_code, subtotal: 100, total_amount: 100, payment_status: 'pending', is_active: 1 };
     await db('bills').insert({ ...bill, parent_bill_id: null, financial_year: '26-27', gst_rate_snapshot: 0, cgst_rate_snapshot: 0, sgst_rate_snapshot: 0, igst_rate_snapshot: 0, cgst_amount: 0, sgst_amount: 0, igst_amount: 0, total_tax_amount: 0, created_at: new Date(), updated_at: new Date() });
-    fixtureCreated = true;
+    fixtureBillCreated = true;
   }
   restaurantId = bill.restaurant_id;
   waiter = await db('staff').where({ restaurant_id: restaurantId, role: 'waiter', access: 'active' }).first();
@@ -79,8 +81,15 @@ async function restoreFixture() {
   await db('bill_line_items').where({ bill_id: bill.id }).delete();
   await db('bill_orders').where({ bill_id: bill.id }).delete();
   await db('bills').whereIn('id', createdBillIds).delete();
-  if (fixtureCreated) {
+  if (fixtureBillCreated) {
     await db('bills').where({ id: bill.id }).delete();
+  } else {
+    await db('bills').where({ id: bill.id }).update({ ...originalBill, updated_at: new Date() });
+    if (originalLineItems.length) await db('bill_line_items').insert(originalLineItems);
+    if (originalAddons.length) await db('bill_line_item_addons').insert(originalAddons);
+    if (originalBillOrders.length) await db('bill_orders').insert(originalBillOrders);
+  }
+  if (fixtureCreated) {
     await db('sessions').where({ id: fixtureSessionId }).delete();
     await db('staff').whereIn('id', fixtureStaffIds).delete();
     await db('tables').where({ id: fixtureTableId }).delete();
@@ -89,10 +98,6 @@ async function restoreFixture() {
     await db.destroy();
     return;
   }
-  await db('bills').where({ id: bill.id }).update({ ...originalBill, updated_at: new Date() });
-  if (originalLineItems.length) await db('bill_line_items').insert(originalLineItems);
-  if (originalAddons.length) await db('bill_line_item_addons').insert(originalAddons);
-  if (originalBillOrders.length) await db('bill_orders').insert(originalBillOrders);
   await db.destroy();
 }
 

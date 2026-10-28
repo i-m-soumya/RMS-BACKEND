@@ -189,14 +189,17 @@ BEGIN
     id CHAR(36) NOT NULL DEFAULT (UUID()),
     restaurant_id CHAR(36) NOT NULL,
     table_id CHAR(36) NOT NULL,
+    opened_by_staff_id CHAR(36) NULL,
     status ENUM('active', 'bill_requested', 'closed') NOT NULL DEFAULT 'active',
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     PRIMARY KEY (id),
     KEY idx_sessions_table_status (table_id, status),
     KEY idx_sessions_restaurant_status (restaurant_id, status),
+    KEY fk_sessions_staff (opened_by_staff_id),
     CONSTRAINT fk_sessions_restaurant FOREIGN KEY (restaurant_id) REFERENCES restaurants(id) ON DELETE CASCADE,
-    CONSTRAINT fk_sessions_table FOREIGN KEY (table_id) REFERENCES tables(id) ON DELETE CASCADE
+    CONSTRAINT fk_sessions_table FOREIGN KEY (table_id) REFERENCES tables(id) ON DELETE CASCADE,
+    CONSTRAINT fk_sessions_staff FOREIGN KEY (opened_by_staff_id) REFERENCES staff(id)
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
   CREATE TABLE customer_guest_tokens (
