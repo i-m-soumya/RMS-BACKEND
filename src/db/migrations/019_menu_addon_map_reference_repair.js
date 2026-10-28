@@ -1,8 +1,10 @@
 import db from '../connection.js';
+import { ensureMenuAddonsTable } from './018_menu_addon_map_reference.js';
 
 export const MIGRATION_ID = '019_menu_addon_map_reference_repair';
 
 export async function up() {
+  await ensureMenuAddonsTable();
   const rows = await db('information_schema.KEY_COLUMN_USAGE')
     .where({ TABLE_SCHEMA: db.client.database(), TABLE_NAME: 'menu_item_addon_map', COLUMN_NAME: 'addon_id' })
     .whereNotNull('REFERENCED_TABLE_NAME')

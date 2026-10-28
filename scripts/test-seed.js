@@ -18,6 +18,8 @@ const ids = {
   waiterA: '00000000-0000-4000-8000-000000000012',
   chefA: '00000000-0000-4000-8000-000000000013',
   adminB: '00000000-0000-4000-8000-000000000014',
+  waiterB: '00000000-0000-4000-8000-000000000015',
+  chefB: '00000000-0000-4000-8000-000000000016',
   floorA: '00000000-0000-4000-8000-000000000021',
   floorB: '00000000-0000-4000-8000-000000000022',
   tableA: '00000000-0000-4000-8000-000000000031',
@@ -126,6 +128,8 @@ try {
       { id: ids.waiterA, restaurant_id: ids.restaurantA, name: 'Waiter A', email: 'waiter.a@test.example', password_hash: passwordHash, role: 'waiter', access: 'active', created_by_platform_admin_id: ids.platformAdmin, created_by_staff_id: null, created_at: now, updated_at: now },
       { id: ids.chefA, restaurant_id: ids.restaurantA, name: 'Chef A', email: 'chef.a@test.example', password_hash: passwordHash, role: 'chef', access: 'active', created_by_platform_admin_id: ids.platformAdmin, created_by_staff_id: null, created_at: now, updated_at: now },
       { id: ids.adminB, restaurant_id: ids.restaurantB, name: 'Restaurant Admin B', email: 'admin.b@test.example', password_hash: passwordHash, role: 'restaurant_admin', access: 'active', created_by_platform_admin_id: ids.platformAdmin, created_by_staff_id: null, created_at: now, updated_at: now },
+      { id: ids.waiterB, restaurant_id: ids.restaurantB, name: 'Waiter B', email: 'waiter.b@test.example', password_hash: passwordHash, role: 'waiter', access: 'active', created_by_platform_admin_id: ids.platformAdmin, created_by_staff_id: null, created_at: now, updated_at: now },
+      { id: ids.chefB, restaurant_id: ids.restaurantB, name: 'Chef B', email: 'chef.b@test.example', password_hash: passwordHash, role: 'chef', access: 'active', created_by_platform_admin_id: ids.platformAdmin, created_by_staff_id: null, created_at: now, updated_at: now },
     ]);
 
     await trx('floors').insert([

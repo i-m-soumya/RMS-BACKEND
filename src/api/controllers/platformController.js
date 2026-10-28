@@ -148,10 +148,10 @@ export const updateRestaurantBranding = (req, res, next) => updateRestaurantFiel
 });
 
 export const updateRestaurantGst = (req, res, next) => updateRestaurantFields(req, res, next, {
-  gst_enabled: req.body.gstEnabled ? 1 : 0,
-  gst_number: req.body.gstNumber,
+  gst_registered: req.body.gstEnabled ? 1 : 0,
+  gstin: req.body.gstNumber,
   legal_name: req.body.legalName,
-  address: req.body.address,
+  registered_address: req.body.address,
 });
 
 export const createRestaurantBasicDetails = async (req, res, next) => {

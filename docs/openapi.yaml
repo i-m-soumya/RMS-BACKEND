@@ -1,0 +1,1587 @@
+openapi: 3.1.0
+info:
+  title: RMS API
+  version: 1.0.0
+  description: Route inventory generated from the Express routers.
+servers:
+  - url: http://localhost:5000
+paths:
+  /api/admin/dashboard/snapshot:
+    get:
+      operationId: get_api_admin_dashboard_snapshot
+      summary: GET /api/admin/dashboard/snapshot
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+  /api/admin/health:
+    get:
+      operationId: get_api_admin_health
+      summary: GET /api/admin/health
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+  /api/admin/kitchen/order-items/{id}/status:
+    patch:
+      operationId: patch_api_admin_kitchen_order_items_id_status
+      summary: PATCH /api/admin/kitchen/order-items/{id}/status
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+  /api/admin/kitchen/order-items/{orderItemId}/reject:
+    post:
+      operationId: post_api_admin_kitchen_order_items_orderItemId_reject
+      summary: POST /api/admin/kitchen/order-items/{orderItemId}/reject
+      parameters:
+        - in: path
+          name: orderItemId
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+  /api/admin/kitchen/orders/{orderId}/reject:
+    post:
+      operationId: post_api_admin_kitchen_orders_orderId_reject
+      summary: POST /api/admin/kitchen/orders/{orderId}/reject
+      parameters:
+        - in: path
+          name: orderId
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+  /api/admin/kitchen/shift-history:
+    get:
+      operationId: get_api_admin_kitchen_shift_history
+      summary: GET /api/admin/kitchen/shift-history
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+  /api/admin/menu/addons:
+    get:
+      operationId: get_api_admin_menu_addons
+      summary: GET /api/admin/menu/addons
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+    post:
+      operationId: post_api_admin_menu_addons
+      summary: POST /api/admin/menu/addons
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+  /api/admin/menu/addons/{id}:
+    delete:
+      operationId: delete_api_admin_menu_addons_id
+      summary: DELETE /api/admin/menu/addons/{id}
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+    put:
+      operationId: put_api_admin_menu_addons_id
+      summary: PUT /api/admin/menu/addons/{id}
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+  /api/admin/menu/addons/{id}/items:
+    get:
+      operationId: get_api_admin_menu_addons_id_items
+      summary: GET /api/admin/menu/addons/{id}/items
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+    post:
+      operationId: post_api_admin_menu_addons_id_items
+      summary: POST /api/admin/menu/addons/{id}/items
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+  /api/admin/menu/availability-log:
+    get:
+      operationId: get_api_admin_menu_availability_log
+      summary: GET /api/admin/menu/availability-log
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+  /api/admin/menu/availability-log/staff-options:
+    get:
+      operationId: get_api_admin_menu_availability_log_staff_options
+      summary: GET /api/admin/menu/availability-log/staff-options
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+  /api/admin/menu/categories:
+    get:
+      operationId: get_api_admin_menu_categories
+      summary: GET /api/admin/menu/categories
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+    post:
+      operationId: post_api_admin_menu_categories
+      summary: POST /api/admin/menu/categories
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+  /api/admin/menu/categories/{id}:
+    delete:
+      operationId: delete_api_admin_menu_categories_id
+      summary: DELETE /api/admin/menu/categories/{id}
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+    put:
+      operationId: put_api_admin_menu_categories_id
+      summary: PUT /api/admin/menu/categories/{id}
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+  /api/admin/menu/categories/{id}/image:
+    post:
+      operationId: post_api_admin_menu_categories_id_image
+      summary: POST /api/admin/menu/categories/{id}/image
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+  /api/admin/menu/categories/reorder:
+    patch:
+      operationId: patch_api_admin_menu_categories_reorder
+      summary: PATCH /api/admin/menu/categories/reorder
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+  /api/admin/menu/items:
+    get:
+      operationId: get_api_admin_menu_items
+      summary: GET /api/admin/menu/items
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+    post:
+      operationId: post_api_admin_menu_items
+      summary: POST /api/admin/menu/items
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+  /api/admin/menu/items/{id}:
+    delete:
+      operationId: delete_api_admin_menu_items_id
+      summary: DELETE /api/admin/menu/items/{id}
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+    put:
+      operationId: put_api_admin_menu_items_id
+      summary: PUT /api/admin/menu/items/{id}
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+  /api/admin/menu/items/{id}/availability:
+    patch:
+      operationId: patch_api_admin_menu_items_id_availability
+      summary: PATCH /api/admin/menu/items/{id}/availability
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+  /api/admin/menu/items/{id}/images:
+    get:
+      operationId: get_api_admin_menu_items_id_images
+      summary: GET /api/admin/menu/items/{id}/images
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+    post:
+      operationId: post_api_admin_menu_items_id_images
+      summary: POST /api/admin/menu/items/{id}/images
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+  /api/admin/menu/items/{id}/images/{imageId}:
+    delete:
+      operationId: delete_api_admin_menu_items_id_images_imageId
+      summary: DELETE /api/admin/menu/items/{id}/images/{imageId}
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: imageId
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+  /api/admin/menu/items/{id}/schedule:
+    get:
+      operationId: get_api_admin_menu_items_id_schedule
+      summary: GET /api/admin/menu/items/{id}/schedule
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+  /api/admin/menu/items/{id}/show-ratings:
+    patch:
+      operationId: patch_api_admin_menu_items_id_show_ratings
+      summary: PATCH /api/admin/menu/items/{id}/show-ratings
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+  /api/admin/menu/items/{itemId}/pairings:
+    get:
+      operationId: get_api_admin_menu_items_itemId_pairings
+      summary: GET /api/admin/menu/items/{itemId}/pairings
+      parameters:
+        - in: path
+          name: itemId
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+    post:
+      operationId: post_api_admin_menu_items_itemId_pairings
+      summary: POST /api/admin/menu/items/{itemId}/pairings
+      parameters:
+        - in: path
+          name: itemId
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+  /api/admin/menu/items/{itemId}/schedules:
+    get:
+      operationId: get_api_admin_menu_items_itemId_schedules
+      summary: GET /api/admin/menu/items/{itemId}/schedules
+      parameters:
+        - in: path
+          name: itemId
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+    post:
+      operationId: post_api_admin_menu_items_itemId_schedules
+      summary: POST /api/admin/menu/items/{itemId}/schedules
+      parameters:
+        - in: path
+          name: itemId
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+  /api/admin/menu/items/availability-log:
+    get:
+      operationId: get_api_admin_menu_items_availability_log
+      summary: GET /api/admin/menu/items/availability-log
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+  /api/admin/menu/pairings/{pairingId}:
+    delete:
+      operationId: delete_api_admin_menu_pairings_pairingId
+      summary: DELETE /api/admin/menu/pairings/{pairingId}
+      parameters:
+        - in: path
+          name: pairingId
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+  /api/admin/menu/schedules/{id}:
+    put:
+      operationId: put_api_admin_menu_schedules_id
+      summary: PUT /api/admin/menu/schedules/{id}
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+  /api/admin/menu/schedules/{id}/deactivate:
+    post:
+      operationId: post_api_admin_menu_schedules_id_deactivate
+      summary: POST /api/admin/menu/schedules/{id}/deactivate
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+  /api/admin/notifications:
+    get:
+      operationId: get_api_admin_notifications
+      summary: GET /api/admin/notifications
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+  /api/admin/notifications/{id}/read:
+    post:
+      operationId: post_api_admin_notifications_id_read
+      summary: POST /api/admin/notifications/{id}/read
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+  /api/admin/notifications/read-all:
+    post:
+      operationId: post_api_admin_notifications_read_all
+      summary: POST /api/admin/notifications/read-all
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+  /api/admin/settings/change-requests:
+    get:
+      operationId: get_api_admin_settings_change_requests
+      summary: GET /api/admin/settings/change-requests
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+    post:
+      operationId: post_api_admin_settings_change_requests
+      summary: POST /api/admin/settings/change-requests
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+  /api/admin/settings/gst:
+    get:
+      operationId: get_api_admin_settings_gst
+      summary: GET /api/admin/settings/gst
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+    put:
+      operationId: put_api_admin_settings_gst
+      summary: PUT /api/admin/settings/gst
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+  /api/admin/settings/operating-hours:
+    get:
+      operationId: get_api_admin_settings_operating_hours
+      summary: GET /api/admin/settings/operating-hours
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+    put:
+      operationId: put_api_admin_settings_operating_hours
+      summary: PUT /api/admin/settings/operating-hours
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+  /api/admin/settings/profile:
+    get:
+      operationId: get_api_admin_settings_profile
+      summary: GET /api/admin/settings/profile
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+    put:
+      operationId: put_api_admin_settings_profile
+      summary: PUT /api/admin/settings/profile
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+  /api/admin/staff:
+    get:
+      operationId: get_api_admin_staff
+      summary: GET /api/admin/staff
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+    post:
+      operationId: post_api_admin_staff
+      summary: POST /api/admin/staff
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+  /api/admin/staff/{id}/access:
+    patch:
+      operationId: patch_api_admin_staff_id_access
+      summary: PATCH /api/admin/staff/{id}/access
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+  /api/admin/staff/{id}/activity:
+    get:
+      operationId: get_api_admin_staff_id_activity
+      summary: GET /api/admin/staff/{id}/activity
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+  /api/admin/staff/{id}/resend-credentials:
+    post:
+      operationId: post_api_admin_staff_id_resend_credentials
+      summary: POST /api/admin/staff/{id}/resend-credentials
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+  /api/admin/staff/{id}/restore:
+    post:
+      operationId: post_api_admin_staff_id_restore
+      summary: POST /api/admin/staff/{id}/restore
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+  /api/admin/staff/{id}/revoke:
+    post:
+      operationId: post_api_admin_staff_id_revoke
+      summary: POST /api/admin/staff/{id}/revoke
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+  /api/auth/console-login:
+    post:
+      operationId: post_api_auth_console_login
+      summary: POST /api/auth/console-login
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+  /api/auth/customer-login:
+    post:
+      operationId: post_api_auth_customer_login
+      summary: POST /api/auth/customer-login
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+  /api/auth/customer-register:
+    post:
+      operationId: post_api_auth_customer_register
+      summary: POST /api/auth/customer-register
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+  /api/auth/handoff/exchange:
+    post:
+      operationId: post_api_auth_handoff_exchange
+      summary: POST /api/auth/handoff/exchange
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+  /api/auth/logout:
+    post:
+      operationId: post_api_auth_logout
+      summary: POST /api/auth/logout
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+  /api/auth/platform-admin-login:
+    post:
+      operationId: post_api_auth_platform_admin_login
+      summary: POST /api/auth/platform-admin-login
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+  /api/auth/refresh:
+    post:
+      operationId: post_api_auth_refresh
+      summary: POST /api/auth/refresh
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+  /api/auth/staff-login:
+    post:
+      operationId: post_api_auth_staff_login
+      summary: POST /api/auth/staff-login
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+  /api/bills:
+    post:
+      operationId: post_api_bills
+      summary: POST /api/bills
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+  /api/bills/session/{sessionId}:
+    get:
+      operationId: get_api_bills_session_sessionId
+      summary: GET /api/bills/session/{sessionId}
+      parameters:
+        - in: path
+          name: sessionId
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+  /api/console/waiter/bills/{bill_id}/amend:
+    post:
+      operationId: post_api_console_waiter_bills_bill_id_amend
+      summary: POST /api/console/waiter/bills/{bill_id}/amend
+      parameters:
+        - in: path
+          name: bill_id
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+  /api/console/waiter/bills/{bill_id}/payment:
+    post:
+      operationId: post_api_console_waiter_bills_bill_id_payment
+      summary: POST /api/console/waiter/bills/{bill_id}/payment
+      parameters:
+        - in: path
+          name: bill_id
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+  /api/console/waiter/bills/{bill_id}/versions:
+    get:
+      operationId: get_api_console_waiter_bills_bill_id_versions
+      summary: GET /api/console/waiter/bills/{bill_id}/versions
+      parameters:
+        - in: path
+          name: bill_id
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+  /api/console/waiter/orders/{order_id}/confirm:
+    post:
+      operationId: post_api_console_waiter_orders_order_id_confirm
+      summary: POST /api/console/waiter/orders/{order_id}/confirm
+      parameters:
+        - in: path
+          name: order_id
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+  /api/console/waiter/orders/{order_id}/reject:
+    post:
+      operationId: post_api_console_waiter_orders_order_id_reject
+      summary: POST /api/console/waiter/orders/{order_id}/reject
+      parameters:
+        - in: path
+          name: order_id
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+  /api/console/waiter/orders/pending:
+    get:
+      operationId: get_api_console_waiter_orders_pending
+      summary: GET /api/console/waiter/orders/pending
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+  /api/console/waiter/sessions/{session_id}:
+    get:
+      operationId: get_api_console_waiter_sessions_session_id
+      summary: GET /api/console/waiter/sessions/{session_id}
+      parameters:
+        - in: path
+          name: session_id
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+  /api/console/waiter/sessions/{session_id}/bill-preview:
+    get:
+      operationId: get_api_console_waiter_sessions_session_id_bill_preview
+      summary: GET /api/console/waiter/sessions/{session_id}/bill-preview
+      parameters:
+        - in: path
+          name: session_id
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+  /api/console/waiter/sessions/{session_id}/direct-order:
+    post:
+      operationId: post_api_console_waiter_sessions_session_id_direct_order
+      summary: POST /api/console/waiter/sessions/{session_id}/direct-order
+      parameters:
+        - in: path
+          name: session_id
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+  /api/console/waiter/sessions/{session_id}/generate-bill:
+    post:
+      operationId: post_api_console_waiter_sessions_session_id_generate_bill
+      summary: POST /api/console/waiter/sessions/{session_id}/generate-bill
+      parameters:
+        - in: path
+          name: session_id
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+  /api/console/waiter/sessions/{session_id}/reset:
+    post:
+      operationId: post_api_console_waiter_sessions_session_id_reset
+      summary: POST /api/console/waiter/sessions/{session_id}/reset
+      parameters:
+        - in: path
+          name: session_id
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+  /api/console/waiter/tables:
+    get:
+      operationId: get_api_console_waiter_tables
+      summary: GET /api/console/waiter/tables
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+  /api/console/waiter/tables/{table_id}/open:
+    post:
+      operationId: post_api_console_waiter_tables_table_id_open
+      summary: POST /api/console/waiter/tables/{table_id}/open
+      parameters:
+        - in: path
+          name: table_id
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+  /api/customers/me:
+    get:
+      operationId: get_api_customers_me
+      summary: GET /api/customers/me
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+  /api/customers/otp/request:
+    post:
+      operationId: post_api_customers_otp_request
+      summary: POST /api/customers/otp/request
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+  /api/customers/otp/verify:
+    post:
+      operationId: post_api_customers_otp_verify
+      summary: POST /api/customers/otp/verify
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+  /api/health:
+    get:
+      operationId: get_api_health
+      summary: GET /api/health
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+  /api/kitchen/orders:
+    get:
+      operationId: get_api_kitchen_orders
+      summary: GET /api/kitchen/orders
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+  /api/notifications:
+    get:
+      operationId: get_api_notifications
+      summary: GET /api/notifications
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+  /api/notifications/{id}/read:
+    patch:
+      operationId: patch_api_notifications_id_read
+      summary: PATCH /api/notifications/{id}/read
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+  /api/notifications/read-all:
+    patch:
+      operationId: patch_api_notifications_read_all
+      summary: PATCH /api/notifications/read-all
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+  /api/notifications/unread-count:
+    get:
+      operationId: get_api_notifications_unread_count
+      summary: GET /api/notifications/unread-count
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+  /api/onboarding/progress:
+    get:
+      operationId: get_api_onboarding_progress
+      summary: GET /api/onboarding/progress
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+  /api/onboarding/steps/{key}:
+    patch:
+      operationId: patch_api_onboarding_steps_key
+      summary: PATCH /api/onboarding/steps/{key}
+      parameters:
+        - in: path
+          name: key
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+  /api/onboarding/tables:
+    get:
+      operationId: get_api_onboarding_tables
+      summary: GET /api/onboarding/tables
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+    put:
+      operationId: put_api_onboarding_tables
+      summary: PUT /api/onboarding/tables
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+  /api/onboarding/tables/qr-codes:
+    get:
+      operationId: get_api_onboarding_tables_qr_codes
+      summary: GET /api/onboarding/tables/qr-codes
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+    post:
+      operationId: post_api_onboarding_tables_qr_codes
+      summary: POST /api/onboarding/tables/qr-codes
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+  /api/orders:
+    post:
+      operationId: post_api_orders
+      summary: POST /api/orders
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+  /api/orders/{order_id}/status:
+    patch:
+      operationId: patch_api_orders_order_id_status
+      summary: PATCH /api/orders/{order_id}/status
+      parameters:
+        - in: path
+          name: order_id
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+  /api/platform/analytics/churn-signals:
+    get:
+      operationId: get_api_platform_analytics_churn_signals
+      summary: GET /api/platform/analytics/churn-signals
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+  /api/platform/analytics/orders-revenue:
+    get:
+      operationId: get_api_platform_analytics_orders_revenue
+      summary: GET /api/platform/analytics/orders-revenue
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+  /api/platform/analytics/status-summary:
+    get:
+      operationId: get_api_platform_analytics_status_summary
+      summary: GET /api/platform/analytics/status-summary
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+  /api/platform/analytics/website-views:
+    get:
+      operationId: get_api_platform_analytics_website_views
+      summary: GET /api/platform/analytics/website-views
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+  /api/platform/change-requests:
+    get:
+      operationId: get_api_platform_change_requests
+      summary: GET /api/platform/change-requests
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+  /api/platform/change-requests/{id}/approve:
+    post:
+      operationId: post_api_platform_change_requests_id_approve
+      summary: POST /api/platform/change-requests/{id}/approve
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+  /api/platform/change-requests/{id}/reject:
+    post:
+      operationId: post_api_platform_change_requests_id_reject
+      summary: POST /api/platform/change-requests/{id}/reject
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+  /api/platform/contact-queries:
+    get:
+      operationId: get_api_platform_contact_queries
+      summary: GET /api/platform/contact-queries
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+  /api/platform/contact-queries/{id}/resolve:
+    post:
+      operationId: post_api_platform_contact_queries_id_resolve
+      summary: POST /api/platform/contact-queries/{id}/resolve
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+  /api/platform/contact-queries/{id}/spam:
+    post:
+      operationId: post_api_platform_contact_queries_id_spam
+      summary: POST /api/platform/contact-queries/{id}/spam
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+  /api/platform/health:
+    get:
+      operationId: get_api_platform_health
+      summary: GET /api/platform/health
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+  /api/platform/registrations:
+    get:
+      operationId: get_api_platform_registrations
+      summary: GET /api/platform/registrations
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+  /api/platform/registrations/conversion-rate:
+    get:
+      operationId: get_api_platform_registrations_conversion_rate
+      summary: GET /api/platform/registrations/conversion-rate
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+  /api/platform/restaurants:
+    get:
+      operationId: get_api_platform_restaurants
+      summary: GET /api/platform/restaurants
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+    post:
+      operationId: post_api_platform_restaurants
+      summary: POST /api/platform/restaurants
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+  /api/platform/restaurants/{restaurantId}:
+    get:
+      operationId: get_api_platform_restaurants_restaurantId
+      summary: GET /api/platform/restaurants/{restaurantId}
+      parameters:
+        - in: path
+          name: restaurantId
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+    patch:
+      operationId: patch_api_platform_restaurants_restaurantId
+      summary: PATCH /api/platform/restaurants/{restaurantId}
+      parameters:
+        - in: path
+          name: restaurantId
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+  /api/platform/restaurants/{restaurantId}/admin-credentials:
+    post:
+      operationId: post_api_platform_restaurants_restaurantId_admin_credentials
+      summary: POST /api/platform/restaurants/{restaurantId}/admin-credentials
+      parameters:
+        - in: path
+          name: restaurantId
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+  /api/platform/restaurants/{restaurantId}/admin-credentials/resend:
+    post:
+      operationId: post_api_platform_restaurants_restaurantId_admin_credentials_resend
+      summary: POST /api/platform/restaurants/{restaurantId}/admin-credentials/resend
+      parameters:
+        - in: path
+          name: restaurantId
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+  /api/platform/restaurants/{restaurantId}/basic-details:
+    patch:
+      operationId: patch_api_platform_restaurants_restaurantId_basic_details
+      summary: PATCH /api/platform/restaurants/{restaurantId}/basic-details
+      parameters:
+        - in: path
+          name: restaurantId
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+  /api/platform/restaurants/{restaurantId}/branding:
+    patch:
+      operationId: patch_api_platform_restaurants_restaurantId_branding
+      summary: PATCH /api/platform/restaurants/{restaurantId}/branding
+      parameters:
+        - in: path
+          name: restaurantId
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+  /api/platform/restaurants/{restaurantId}/floors-and-tables:
+    put:
+      operationId: put_api_platform_restaurants_restaurantId_floors_and_tables
+      summary: PUT /api/platform/restaurants/{restaurantId}/floors-and-tables
+      parameters:
+        - in: path
+          name: restaurantId
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+  /api/platform/restaurants/{restaurantId}/gst:
+    patch:
+      operationId: patch_api_platform_restaurants_restaurantId_gst
+      summary: PATCH /api/platform/restaurants/{restaurantId}/gst
+      parameters:
+        - in: path
+          name: restaurantId
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+  /api/platform/restaurants/{restaurantId}/qr-codes/batch:
+    get:
+      operationId: get_api_platform_restaurants_restaurantId_qr_codes_batch
+      summary: GET /api/platform/restaurants/{restaurantId}/qr-codes/batch
+      parameters:
+        - in: path
+          name: restaurantId
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+  /api/platform/restaurants/{restaurantId}/qr-codes/batch-download:
+    get:
+      operationId: get_api_platform_restaurants_restaurantId_qr_codes_batch_download
+      summary: GET /api/platform/restaurants/{restaurantId}/qr-codes/batch-download
+      parameters:
+        - in: path
+          name: restaurantId
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+  /api/platform/restaurants/{restaurantId}/qr-codes/generate:
+    post:
+      operationId: post_api_platform_restaurants_restaurantId_qr_codes_generate
+      summary: POST /api/platform/restaurants/{restaurantId}/qr-codes/generate
+      parameters:
+        - in: path
+          name: restaurantId
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+  /api/platform/restaurants/{restaurantId}/reactivate:
+    post:
+      operationId: post_api_platform_restaurants_restaurantId_reactivate
+      summary: POST /api/platform/restaurants/{restaurantId}/reactivate
+      parameters:
+        - in: path
+          name: restaurantId
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+  /api/platform/restaurants/{restaurantId}/suspend:
+    post:
+      operationId: post_api_platform_restaurants_restaurantId_suspend
+      summary: POST /api/platform/restaurants/{restaurantId}/suspend
+      parameters:
+        - in: path
+          name: restaurantId
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+  /api/platform/tables/{tableId}/qr:
+    get:
+      operationId: get_api_platform_tables_tableId_qr
+      summary: GET /api/platform/tables/{tableId}/qr
+      parameters:
+        - in: path
+          name: tableId
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+  /api/public/contact-queries:
+    post:
+      operationId: post_api_public_contact_queries
+      summary: POST /api/public/contact-queries
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+  /api/public/registrations:
+    post:
+      operationId: post_api_public_registrations
+      summary: POST /api/public/registrations
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+  /api/public/website-views:
+    post:
+      operationId: post_api_public_website_views
+      summary: POST /api/public/website-views
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+  /api/restaurants/{id}/tables/{tableId}:
+    get:
+      operationId: get_api_restaurants_id_tables_tableId
+      summary: GET /api/restaurants/{id}/tables/{tableId}
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: tableId
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+  /api/restaurants/{slug}:
+    get:
+      operationId: get_api_restaurants_slug
+      summary: GET /api/restaurants/{slug}
+      parameters:
+        - in: path
+          name: slug
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+  /api/restaurants/{slug}/bill-request:
+    post:
+      operationId: post_api_restaurants_slug_bill_request
+      summary: POST /api/restaurants/{slug}/bill-request
+      parameters:
+        - in: path
+          name: slug
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+  /api/restaurants/{slug}/menu:
+    get:
+      operationId: get_api_restaurants_slug_menu
+      summary: GET /api/restaurants/{slug}/menu
+      parameters:
+        - in: path
+          name: slug
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+  /api/restaurants/{slug}/order:
+    post:
+      operationId: post_api_restaurants_slug_order
+      summary: POST /api/restaurants/{slug}/order
+      parameters:
+        - in: path
+          name: slug
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+  /api/restaurants/{slug}/order/{orderId}:
+    get:
+      operationId: get_api_restaurants_slug_order_orderId
+      summary: GET /api/restaurants/{slug}/order/{orderId}
+      parameters:
+        - in: path
+          name: slug
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: orderId
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+  /api/restaurants/{slug}/orders/active:
+    get:
+      operationId: get_api_restaurants_slug_orders_active
+      summary: GET /api/restaurants/{slug}/orders/active
+      parameters:
+        - in: path
+          name: slug
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+  /api/restaurants/{slug}/table/{tableNumber}:
+    get:
+      operationId: get_api_restaurants_slug_table_tableNumber
+      summary: GET /api/restaurants/{slug}/table/{tableNumber}
+      parameters:
+        - in: path
+          name: slug
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: tableNumber
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+  /api/restaurants/{slug}/table/{tableNumber}/guest-token:
+    post:
+      operationId: post_api_restaurants_slug_table_tableNumber_guest_token
+      summary: POST /api/restaurants/{slug}/table/{tableNumber}/guest-token
+      parameters:
+        - in: path
+          name: slug
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: tableNumber
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+  /api/restaurants/{slug}/table/{tableNumber}/session:
+    get:
+      operationId: get_api_restaurants_slug_table_tableNumber_session
+      summary: GET /api/restaurants/{slug}/table/{tableNumber}/session
+      parameters:
+        - in: path
+          name: slug
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: tableNumber
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+  /api/sessions:
+    post:
+      operationId: post_api_sessions
+      summary: POST /api/sessions
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+  /api/sessions/{id}:
+    get:
+      operationId: get_api_sessions_id
+      summary: GET /api/sessions/{id}
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+  /api/sessions/{id}/orders:
+    get:
+      operationId: get_api_sessions_id_orders
+      summary: GET /api/sessions/{id}/orders
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+  /api/sessions/table/{tableId}/join:
+    post:
+      operationId: post_api_sessions_table_tableId_join
+      summary: POST /api/sessions/table/{tableId}/join
+      parameters:
+        - in: path
+          name: tableId
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+  /api/signup/{token}/email-otp/send:
+    post:
+      operationId: post_api_signup_token_email_otp_send
+      summary: POST /api/signup/{token}/email-otp/send
+      parameters:
+        - in: path
+          name: token
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+  /api/signup/{token}/email-otp/verify:
+    post:
+      operationId: post_api_signup_token_email_otp_verify
+      summary: POST /api/signup/{token}/email-otp/verify
+      parameters:
+        - in: path
+          name: token
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+  /api/signup/{token}/mobile-otp/send:
+    post:
+      operationId: post_api_signup_token_mobile_otp_send
+      summary: POST /api/signup/{token}/mobile-otp/send
+      parameters:
+        - in: path
+          name: token
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+  /api/signup/{token}/mobile-otp/verify:
+    post:
+      operationId: post_api_signup_token_mobile_otp_verify
+      summary: POST /api/signup/{token}/mobile-otp/verify
+      parameters:
+        - in: path
+          name: token
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+  /api/signup/{token}/password:
+    post:
+      operationId: post_api_signup_token_password
+      summary: POST /api/signup/{token}/password
+      parameters:
+        - in: path
+          name: token
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+  /api/signup/{token}/status:
+    get:
+      operationId: get_api_signup_token_status
+      summary: GET /api/signup/{token}/status
+      parameters:
+        - in: path
+          name: token
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+  /api/signup/{token}/trial/confirm:
+    post:
+      operationId: post_api_signup_token_trial_confirm
+      summary: POST /api/signup/{token}/trial/confirm
+      parameters:
+        - in: path
+          name: token
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+  /api/signup/plan:
+    get:
+      operationId: get_api_signup_plan
+      summary: GET /api/signup/plan
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+  /api/signup/start:
+    post:
+      operationId: post_api_signup_start
+      summary: POST /api/signup/start
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+  /healthz:
+    get:
+      operationId: get_healthz
+      summary: GET /healthz
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
