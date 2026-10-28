@@ -70,6 +70,7 @@ export function createPlatformRouter(deps = {}) {
     res.json({ status: 'ok', scope: 'platform' });
   });
 
+  router.get('/dashboard/summary', authMiddleware, roleGuard(['platform_admin']), reporting.dashboardSummary);
   router.get('/change-requests', authMiddleware, roleGuard(['platform_admin']), listChangeRequests);
   router.post('/change-requests/:id/approve', authMiddleware, roleGuard(['platform_admin']), approveChangeRequest);
   router.post('/change-requests/:id/reject', authMiddleware, roleGuard(['platform_admin']), rejectChangeRequest);

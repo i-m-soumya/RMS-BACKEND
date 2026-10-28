@@ -444,6 +444,13 @@ paths:
       responses:
         '200':
           description: Request handled by the corresponding route.
+  /api/admin/reports/v1:
+    get:
+      operationId: get_api_admin_reports_v1
+      summary: GET /api/admin/reports/v1
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
   /api/admin/settings/change-requests:
     get:
       operationId: get_api_admin_settings_change_requests
@@ -647,6 +654,13 @@ paths:
           required: true
           schema:
             type: string
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+  /api/console/waiter/bills:
+    get:
+      operationId: get_api_console_waiter_bills
+      summary: GET /api/console/waiter/bills
       responses:
         '200':
           description: Request handled by the corresponding route.
@@ -1033,6 +1047,13 @@ paths:
           required: true
           schema:
             type: string
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+  /api/platform/dashboard/summary:
+    get:
+      operationId: get_api_platform_dashboard_summary
+      summary: GET /api/platform/dashboard/summary
       responses:
         '200':
           description: Request handled by the corresponding route.

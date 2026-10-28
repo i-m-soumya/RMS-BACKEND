@@ -2,6 +2,31 @@ import db from '../../db/connection.js';
 
 const VALID_GROUPS = new Set(['day', 'week', 'month']);
 
+export async function dashboardSummary(_req, res, next) {
+  try {
+    const [total, active, suspended, requests, contacts, registrations] = await Promise.all([
+      db('restaurants').whereNull('deleted_at').count({ count: '*' }).first(),
+      db('restaurants').where({ status: 'active' }).whereNull('deleted_at').count({ count: '*' }).first(),
+      db('restaurants').where({ status: 'suspended' }).whereNull('deleted_at').count({ count: '*' }).first(),
+      db('change_requests').where({ status: 'pending' }).count({ count: '*' }).first(),
+      db('saas_contact_queries').where({ is_resolved: 0, is_spam: 0 }).count({ count: '*' }).first(),
+      db('saas_registrations').whereNull('restaurant_id').count({ count: '*' }).first(),
+    ]);
+    return res.json({
+      data: {
+        totalRestaurants: Number(total?.count || 0),
+        activeRestaurants: Number(active?.count || 0),
+        suspendedRestaurants: Number(suspended?.count || 0),
+        pendingChangeRequests: Number(requests?.count || 0),
+        openContactQueries: Number(contacts?.count || 0),
+        pendingRegistrations: Number(registrations?.count || 0),
+      },
+    });
+  } catch (error) {
+    return next(error);
+  }
+}
+
 function dateFilter(query, column, req) {
   if (req.query.from) query.andWhere(column, '>=', req.query.from);
   if (req.query.to) query.andWhere(column, '<=', req.query.to);

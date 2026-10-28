@@ -16,29 +16,39 @@ export async function getAdminDashboardSnapshot(req, res, next) {
     const timeZone = restaurant?.timezone || 'UTC';
     const today = todayInTimeZone(timeZone);
 
-    const [{ count: activeSessions }, { count: ordersInProgress }, [revenue], [topItem]] = await Promise.all([
+    const [{ count: activeSessions }, { count: ordersInProgress }, billRows, [topItem]] = await Promise.all([
       db('sessions').where({ restaurant_id: restaurantId, status: 'active' }).count({ count: '*' }).first(),
-      // The live data exposes pending/confirmed order states; served/rejected are terminal states used by the app.
-      db('orders').where('restaurant_id', restaurantId).whereNotIn('status', ['served', 'rejected']).countDistinct({ count: 'id' }).first(),
-      db('bills').where({ restaurant_id: restaurantId, is_active: 1, payment_status: 'paid' }).whereRaw('DATE(CONVERT_TZ(paid_at, ?, ?)) = ?', ['+00:00', timeZone, today]).sum({ total: 'total_amount' }),
-      db('order_items as oi')
-        .join('orders as o', 'o.id', 'oi.order_id')
-        .where('o.restaurant_id', restaurantId)
-        .whereRaw('DATE(CONVERT_TZ(oi.created_at, ?, ?)) = ?', ['+00:00', timeZone, today])
-        // TODO: rejected item status was not present in dev data; verify against production values.
-        .whereNot('oi.status', 'rejected')
-        .select('oi.item_name_snapshot as name', 'oi.menu_item_id')
-        .sum({ quantity: 'oi.quantity' })
-        .groupBy('oi.item_name_snapshot', 'oi.menu_item_id')
+      db('orders').where('restaurant_id', restaurantId).whereNotIn('status', ['served', 'rejected', 'excluded_from_bill']).countDistinct({ count: 'id' }).first(),
+      db('bills as b')
+        .join('bill_line_items as bli', 'bli.bill_id', 'b.id')
+        .where({ 'b.restaurant_id': restaurantId, 'b.is_active': 1, 'b.payment_status': 'paid' })
+        .whereRaw('DATE(CONVERT_TZ(b.paid_at, ?, ?)) = ?', ['+00:00', timeZone, today])
+        .select('b.id', 'b.cgst_rate_snapshot', 'b.sgst_rate_snapshot', 'b.igst_rate_snapshot')
+        .sum({ line_total: 'bli.line_total', taxable_subtotal: 'bli.item_subtotal' })
+        .groupBy('b.id', 'b.cgst_rate_snapshot', 'b.sgst_rate_snapshot', 'b.igst_rate_snapshot'),
+      db('bills as b')
+        .join('bill_line_items as bli', 'bli.bill_id', 'b.id')
+        .where({ 'b.restaurant_id': restaurantId, 'b.is_active': 1, 'b.payment_status': 'paid' })
+        .whereRaw('DATE(CONVERT_TZ(b.paid_at, ?, ?)) = ?', ['+00:00', timeZone, today])
+        .select('bli.item_name as name')
+        .sum({ quantity: 'bli.quantity' })
+        .groupBy('bli.item_name')
         .orderBy('quantity', 'desc')
-        .orderBy('oi.menu_item_id', 'asc')
+        .orderBy('bli.item_name', 'asc')
         .limit(1),
     ]);
 
+    const revenueToday = billRows.reduce((total, bill) => {
+      const taxableSubtotal = Number(bill.taxable_subtotal || 0);
+      const tax = ['cgst', 'sgst', 'igst'].reduce((sum, component) => (
+        sum + Number((taxableSubtotal * Number(bill[`${component}_rate_snapshot`] || 0) / 100).toFixed(2))
+      ), 0);
+      return total + Number(bill.line_total || 0) + tax;
+    }, 0);
     return res.json({
       activeSessions: Number(activeSessions || 0),
       ordersInProgress: Number(ordersInProgress || 0),
-      revenueToday: Number(Number(revenue?.total || 0).toFixed(2)),
+      revenueToday: Number(revenueToday.toFixed(2)),
       topItemToday: topItem ? { name: topItem.name, quantity: Number(topItem.quantity || 0) } : null,
     });
   } catch (error) {

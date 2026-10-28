@@ -52,6 +52,14 @@ test.beforeEach(async () => { await cleanup(); });
 test.afterEach(async () => { await cleanup(); });
 test.after(async () => { await db.destroy(); });
 
+test('platform dashboard summary returns live aggregate counts', async () => {
+	const response = await request(app()).get('/api/platform/dashboard/summary');
+	assert.equal(response.status, 200);
+	for (const field of ['totalRestaurants', 'activeRestaurants', 'suspendedRestaurants', 'pendingChangeRequests', 'openContactQueries', 'pendingRegistrations']) {
+		assert.ok(Number.isFinite(response.body.data[field]), `${field} should be a numeric API value`);
+	}
+});
+
 test('revenue excludes superseded bill versions and reports billed and collected separately', async () => {
 	await commerceParents();
 	await db('bills').insert([
