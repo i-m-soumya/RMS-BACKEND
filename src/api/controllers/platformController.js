@@ -114,7 +114,17 @@ export const getRestaurantDetails = async (req, res, next) => {
   try {
     const [restaurant] = await db('restaurants').where({ id: req.params.restaurantId }).limit(1);
     if (!restaurant) return res.status(404).json({ error: 'Restaurant not found' });
-    return res.json({ data: restaurant });
+    const subscription = await db('subscriptions')
+      .where({ restaurant_id: restaurant.id })
+      .select('status', 'trial_end')
+      .first();
+    return res.json({
+      data: {
+        ...restaurant,
+        subscription_status: subscription?.status ?? null,
+        trial_end: subscription?.trial_end ?? null,
+      },
+    });
   } catch (error) {
     return next(error);
   }

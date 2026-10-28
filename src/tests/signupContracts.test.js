@@ -5,7 +5,8 @@ import request from 'supertest';
 import signupRoutes from '../api/routes/signup.js';
 import { appConfig } from '../config/app.config.js';
 import { createContactNotificationEmail, createOtpEmail, createWelcomeEmail } from '../mailer/templates.js';
-import { DummyPaymentProvider, DummySmsProvider } from '../services/signupProviders.js';
+import { DummySmsProvider } from '../services/signupProviders.js';
+import { DummyPaymentProvider, RazorpayPaymentProvider } from '../services/payments.js';
 
 function app() {
   const server = express();
@@ -50,13 +51,19 @@ test('the signup honeypot rejects filled values before persistence', async () =>
   assert.equal(response.body.error.code, 'INVALID_REQUEST');
 });
 
-test('dummy providers accept only the documented mobile code and can simulate payment failure', async () => {
+test('dummy mobile OTP accepts only 0000 and trial payment never reports a charge', async () => {
   const sms = new DummySmsProvider();
   assert.equal(await sms.verify({ code: '0000' }), true);
   assert.equal(await sms.verify({ code: '0001' }), false);
   const payment = new DummyPaymentProvider();
-  assert.equal((await payment.createSubscription({ simulate: 'success' })).success, true);
-  assert.equal((await payment.createSubscription({ simulate: 'fail' })).success, false);
+  assert.deepEqual(await payment.createTrialSubscription(), {
+    status: 'trial',
+    provider: 'dummy',
+    providerCustomerId: null,
+    providerSubscriptionId: null,
+    providerPaymentId: null,
+  });
+  await assert.rejects(() => new RazorpayPaymentProvider().createTrialSubscription(), /not implemented/);
 });
 
 test('verification and welcome templates include text and safe branded HTML', () => {

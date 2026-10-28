@@ -18,6 +18,7 @@ import { MIGRATION_ID as MENU_ADDON_MAP_REFERENCE_REPAIR_MIGRATION_ID, up as mig
 import { MIGRATION_ID as SELF_SIGNUP_MIGRATION_ID, up as migrateSelfSignup } from './020_self_signup.js';
 import { MIGRATION_ID as SELF_SIGNUP_STAFF_CREATOR_MIGRATION_ID, up as migrateSelfSignupStaffCreator } from './021_self_signup_staff_creator.js';
 import { MIGRATION_ID as MANUAL_INVENTORY_MIGRATION_ID, up as migrateManualInventory } from './022_manual_inventory.js';
+import { MIGRATION_ID as SUBSCRIPTION_TRIAL_DETAILS_MIGRATION_ID, up as migrateSubscriptionTrialDetails } from './023_subscription_trial_details.js';
 
 async function ensureMigrationsTable() {
   const exists = await db.schema.hasTable('schema_migrations');
@@ -98,6 +99,7 @@ async function run() {
     await applyMigration(SELF_SIGNUP_MIGRATION_ID, migrateSelfSignup);
     await applyMigration(SELF_SIGNUP_STAFF_CREATOR_MIGRATION_ID, migrateSelfSignupStaffCreator);
     await applyMigration(MANUAL_INVENTORY_MIGRATION_ID, migrateManualInventory);
+    await applyMigration(SUBSCRIPTION_TRIAL_DETAILS_MIGRATION_ID, migrateSubscriptionTrialDetails);
 
     console.log('Migrations complete.');
     process.exit(0);

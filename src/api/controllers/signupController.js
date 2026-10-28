@@ -5,7 +5,8 @@ import db from '../../db/connection.js';
 import { appConfig } from '../../config/app.config.js';
 import { logger } from '../../config/logger.js';
 import { redis, connectRedis } from '../../services/redis.js';
-import { DummyPaymentProvider, RealPaymentProvider, DummySmsProvider, RealSmsProvider } from '../../services/signupProviders.js';
+import { DummySmsProvider, RealSmsProvider } from '../../services/signupProviders.js';
+import { getPaymentProvider } from '../../services/payments.js';
 import { enqueueMail } from '../../mailer/queue.js';
 import { verifySignupCaptcha } from '../../services/signupCaptcha.js';
 import { issueStaffSession } from './authController.js';
@@ -413,10 +414,6 @@ function deriveHandoffCode(signupToken, idempotencyKey, createdAt, nonce) {
     .digest('base64url');
 }
 
-function providerForPayment() {
-  return appConfig.paymentProvider === 'dummy' ? new DummyPaymentProvider() : new RealPaymentProvider();
-}
-
 async function createRestaurantAndSubscription(trx, signup, idempotencyKey, autopayConsentAt, providerResult, trialEnd) {
   const existingSubscription = await trx('subscriptions').where({ signup_id: signup.token }).forUpdate().first();
   if (existingSubscription) return existingSubscription;
@@ -495,10 +492,12 @@ async function createRestaurantAndSubscription(trx, signup, idempotencyKey, auto
     signup_id: signup.token,
     restaurant_id: restaurantId,
     plan_code: 'restaurant-trial',
-    status: 'trial',
+    status: providerResult.status,
     trial_price: appConfig.plan.trialPriceInr,
     standard_price: appConfig.plan.standardPriceInr,
+    trial_start: now,
     trial_end: trialEnd,
+    price_after_trial: appConfig.plan.standardPriceInr,
     next_billing_date: trialEnd,
     provider: providerResult.provider,
     provider_customer_id: providerResult.providerCustomerId,
@@ -509,6 +508,16 @@ async function createRestaurantAndSubscription(trx, signup, idempotencyKey, auto
     updated_at: now,
   };
   await trx('subscriptions').insert(subscription);
+  await trx('subscription_payments').insert({
+    id: randomUUID(),
+    subscription_id: subscription.id,
+    amount: appConfig.plan.trialPriceInr,
+    status: providerResult.status,
+    provider_payment_id: providerResult.providerPaymentId,
+    paid_at: null,
+    created_at: now,
+    updated_at: now,
+  });
   await trx('pending_signups').where({ token: signup.token }).update({ step: 'done' });
   return subscription;
 }
@@ -530,17 +539,15 @@ export async function confirmTrial(req, res) {
     const existingSubscription = await db('subscriptions').where({ signup_id: signup.token }).first();
     const paymentResult = existingSubscription
       ? {
-          success: true,
+          status: existingSubscription.status,
           provider: existingSubscription.provider,
           providerCustomerId: existingSubscription.provider_customer_id,
           providerSubscriptionId: existingSubscription.provider_subscription_id,
         }
-      : await providerForPayment().createSubscription({
+      : await getPaymentProvider(appConfig.paymentProvider).createTrialSubscription({
           signup,
-          simulate: parsed.data.simulate,
           idempotencyKey: parsed.data.idempotencyKey,
         });
-    if (!paymentResult.success) return sendError(res, 402, 'PAYMENT_FAILED', 'Payment setup did not complete. You can retry without verifying again.');
 
     const trialEnd = addMonths(new Date(), appConfig.plan.trialMonths);
     const outcome = await db.transaction(async (trx) => {

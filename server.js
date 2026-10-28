@@ -134,7 +134,7 @@ app.use('/api/kitchen', kitchenRoutes);
 
 startSignupCleanup();
 if (appConfig.smsProvider === 'dummy') {
-  logger.warn('Dummy SMS provider is active; TODO: configure real SMS before public launch');
+  logger.warn('Dummy SMS provider is active; mobile OTP is fixed at 0000 and is not suitable for public launch');
 }
 app.use('/api/public', publicMarketingRoutes);
 app.use('/api/signup', signupRoutes);
