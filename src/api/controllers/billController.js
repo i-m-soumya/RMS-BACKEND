@@ -29,7 +29,7 @@ function toBillItem(orderItem, menuItem) {
 }
 
 function itemStatusForBill(status) {
-  return !['rejected', 'excluded_from_bill'].includes(status);
+  return ['confirmed', 'preparing', 'ready', 'served'].includes(status);
 }
 
 function billableItems(items) {
@@ -37,7 +37,7 @@ function billableItems(items) {
 }
 
 function isBillableOrder(order) {
-  return order.status === 'served';
+  return ['confirmed', 'preparing', 'ready', 'served'].includes(order.status);
 }
 
 async function getSessionOrderItems(sessionId) {
@@ -102,8 +102,8 @@ async function getSessionOrderItems(sessionId) {
         rejection_reason: order.rejection_reason,
         items: itemsByOrder.get(order.id) || []
       }));
-      const included = orderData.filter((order) => order.status === 'served');
-      const pending = orderData.filter((order) => ['pending', 'confirmed', 'preparing', 'ready'].includes(order.status));
+      const included = orderData.filter(isBillableOrder);
+      const pending = orderData.filter((order) => ['pending', 'confirmed', 'preparing'].includes(order.status));
       const rejected = orderData.filter((order) => ['rejected', 'excluded_from_bill'].includes(order.status));
       const subtotal = Number(included.reduce((sum, order) => sum + billableItems(order.items).reduce((itemSum, item) => itemSum + item.subtotal, 0), 0).toFixed(2));
       const [taxConfig] = await db('restaurant_tax_config').where({ restaurant_id: restaurantId }).select('gst_rate', 'cgst_rate', 'sgst_rate').limit(1);
@@ -139,16 +139,67 @@ async function getSessionOrderItems(sessionId) {
 export const getBillBySession = async (req, res, next) => {
   try {
     const { sessionId } = req.params;
-    const items = await getSessionOrderItems(sessionId);
+    const restaurantId = req.sessionAccess.restaurantId;
+    const [bill] = await db('bills')
+      .where({ session_id: sessionId, restaurant_id: restaurantId, is_active: 1 })
+      .orderBy('bill_version', 'desc')
+      .limit(1);
+    if (!bill) {
+      return res.json({ billGenerated: false, items: [], summary: null });
+    }
 
-    const subtotal = items.reduce((sum, i) => sum + Number(i.itemTotal || 0), 0);
-    const tax = Number((subtotal * 0.05).toFixed(2));
-    const serviceCharge = Number((subtotal * 0.05).toFixed(2));
-    const total = Number((subtotal + tax + serviceCharge).toFixed(2));
+    const lines = await db('bill_line_items').where({ bill_id: bill.id }).orderBy('created_at', 'asc');
+    const orderItemIds = [...new Set(lines.map((line) => line.order_item_id))];
+    const orderItems = orderItemIds.length
+      ? await db('order_items').whereIn('id', orderItemIds)
+      : [];
+    const orderItemById = new Map(orderItems.map((item) => [item.id, item]));
+    const menuItemIds = [...new Set(orderItems.map((item) => item.menu_item_id).filter(Boolean))];
+    const menuItems = menuItemIds.length
+      ? await db('menu_items').where({ restaurant_id: restaurantId }).whereIn('id', menuItemIds)
+      : [];
+    const menuItemById = new Map(menuItems.map((item) => [item.id, item]));
+    const addons = lines.length
+      ? await db('bill_line_item_addons').whereIn('bill_line_item_id', lines.map((line) => line.id))
+      : [];
+    const addonsByLineId = new Map();
+    addons.forEach((addon) => {
+      const current = addonsByLineId.get(addon.bill_line_item_id) || [];
+      current.push({ name: addon.addon_name, price: Number(addon.addon_price), quantity: Number(addon.quantity) });
+      addonsByLineId.set(addon.bill_line_item_id, current);
+    });
+    const items = lines.map((line) => {
+      const orderItem = orderItemById.get(line.order_item_id);
+      const menuItem = menuItemById.get(orderItem?.menu_item_id);
+      return {
+        orderId: line.order_id,
+        orderItemId: line.order_item_id,
+        menuItem: {
+          id: menuItem?.id || orderItem?.menu_item_id,
+          name: line.item_name,
+          description: menuItem?.description || '',
+          price: Number(line.unit_price),
+          originalPrice: Number(line.mrp),
+          image: menuItem?.image_url || null,
+          tags: menuItem?.dietary_type ? [menuItem.dietary_type === 'non_veg' ? 'non-veg' : menuItem.dietary_type] : []
+        },
+        quantity: Number(line.quantity),
+        selectedAddons: addonsByLineId.get(line.id) || [],
+        itemTotal: Number(line.line_total),
+        status: orderItem?.status || 'served',
+        orderedAt: orderItem?.created_at || line.created_at,
+      };
+    });
 
     res.json({
+      billGenerated: true,
       items,
-      summary: { subtotal, tax, serviceCharge, total }
+      summary: {
+        subtotal: Number(bill.subtotal || 0),
+        tax: Number(bill.total_tax_amount || 0),
+        serviceCharge: 0,
+        total: Number(bill.total_amount || 0),
+      }
     });
   } catch (error) {
     next(error);

@@ -5,7 +5,7 @@ import test from 'node:test';
 import db from '../db/connection.js';
 import { v4 as uuidv4 } from 'uuid';
 import { requireRoles } from '../api/middleware/roles.js';
-import { amendBill, getBillVersions, listWaiterBills, recordBillPayment } from '../api/controllers/billController.js';
+import { amendBill, generateWaiterBill, getBillVersions, listWaiterBills, recordBillPayment } from '../api/controllers/billController.js';
 
 let bill;
 let restaurantId;
@@ -23,6 +23,11 @@ let fixtureFloorId;
 let fixtureTableId;
 let fixtureSessionId;
 let fixtureStaffIds = [];
+let eligibilitySessionId;
+let eligibilityOrderIds = [];
+let eligibilityItemIds = [];
+let eligibilityTaxConfig;
+let eligibilitySequence;
 const createdBillIds = [];
 
 function app(role, selectedRestaurantId = restaurantId, staffId = role === 'waiter' ? waiter?.id : role === 'chef' ? chef?.id : admin?.id) {
@@ -33,6 +38,7 @@ function app(role, selectedRestaurantId = restaurantId, staffId = role === 'wait
   server.post('/bills/:bill_id/payment', requireRoles(['waiter', 'restaurant_admin']), recordBillPayment);
   server.post('/bills/:bill_id/amend', requireRoles(['waiter', 'restaurant_admin']), amendBill);
   server.get('/bills/:bill_id/versions', requireRoles(['waiter', 'restaurant_admin']), getBillVersions);
+  server.post('/sessions/:session_id/bill', requireRoles(['waiter', 'restaurant_admin']), generateWaiterBill);
   return server;
 }
 
@@ -77,11 +83,31 @@ async function restoreFixture() {
     if (createdLines.length) await db('bill_line_item_addons').whereIn('bill_line_item_id', createdLines.map((row) => row.id)).delete();
     await db('bill_line_items').whereIn('bill_id', createdBillIds).delete();
     await db('bill_orders').whereIn('bill_id', createdBillIds).delete();
+    await db('bills').whereIn('id', createdBillIds).whereNotNull('parent_bill_id').delete();
+    await db('bills').whereIn('id', createdBillIds).whereNull('parent_bill_id').delete();
+  }
+  if (createdBillIds.length) {
+    await db('staff_activity_log').whereIn('reference_id', createdBillIds).delete();
+  }
+  if (eligibilityItemIds.length) await db('order_items').whereIn('id', eligibilityItemIds).delete();
+  if (eligibilityOrderIds.length) await db('orders').whereIn('id', eligibilityOrderIds).delete();
+  if (eligibilitySessionId) await db('sessions').where({ id: eligibilitySessionId }).delete();
+  if (eligibilityTaxConfig) {
+    await db('restaurant_tax_config').where({ id: eligibilityTaxConfig.id }).update(eligibilityTaxConfig);
+  }
+  if (eligibilitySequence) {
+    if (eligibilitySequence.row) {
+      await db('invoice_sequences').where({ id: eligibilitySequence.row.id }).update(eligibilitySequence.row);
+    } else {
+      await db('invoice_sequences').where({
+        restaurant_id: restaurantId,
+        financial_year: eligibilitySequence.financialYear
+      }).delete();
+    }
   }
   await db('bill_line_item_addons').whereIn('bill_line_item_id', originalLineItems.map((row) => row.id)).delete();
   await db('bill_line_items').where({ bill_id: bill.id }).delete();
   await db('bill_orders').where({ bill_id: bill.id }).delete();
-  await db('bills').whereIn('id', createdBillIds).delete();
   if (fixtureBillCreated) {
     await db('bills').where({ id: bill.id }).delete();
   } else {
@@ -139,4 +165,121 @@ test('17 lists tenant bills from the API and excludes bills from other restauran
   const foreignResponse = await request(app('waiter', other.id)).get('/bills');
   assert.equal(foreignResponse.status, 200);
   assert.equal(foreignResponse.body.data.some((row) => row.id === bill.id), false);
+});
+
+test('18 includes ready orders and eligible item statuses with hand-calculated GST', async () => {
+  const sessionTemplate = await db('sessions').where({ restaurant_id: restaurantId }).first();
+  const orderTemplate = await db('orders').where({ restaurant_id: restaurantId }).first();
+  const itemTemplate = await db('order_items')
+    .join('orders', 'orders.id', 'order_items.order_id')
+    .where('orders.restaurant_id', restaurantId)
+    .select('order_items.*')
+    .first();
+  assert.ok(sessionTemplate && orderTemplate && itemTemplate, 'billing eligibility fixtures must include a session, order, and item');
+
+  eligibilitySessionId = uuidv4();
+  const session = { ...sessionTemplate, id: eligibilitySessionId, status: 'active', created_at: new Date(), updated_at: new Date() };
+  if ('closed_at' in session) session.closed_at = null;
+  if ('join_code' in session) session.join_code = String(Math.floor(1000 + Math.random() * 8999));
+  delete session.join_code_active;
+  await db('sessions').insert(session);
+
+  const createOrder = async (status, lineSpecs) => {
+    const orderId = uuidv4();
+    const suffix = orderId.slice(0, 8);
+    const order = { ...orderTemplate, id: orderId, session_id: eligibilitySessionId, restaurant_id: restaurantId, status, created_at: new Date(), updated_at: new Date() };
+    for (const key of ['order_number', 'order_no', 'order_code']) {
+      if (key in order && order[key] != null) order[key] = `${order[key]}-${suffix}`.slice(0, 40);
+    }
+    await db('orders').insert(order);
+    eligibilityOrderIds.push(orderId);
+    const itemRows = lineSpecs.map(({ itemStatus, amount, label }) => {
+      const itemId = uuidv4();
+      const row = {
+        ...itemTemplate,
+        id: itemId,
+        order_id: orderId,
+        status: itemStatus,
+        quantity: 1,
+        subtotal: amount,
+        unit_price_snapshot: amount,
+        item_name_snapshot: label,
+        created_at: new Date(),
+        updated_at: new Date(),
+        rejection_reason: itemStatus === 'rejected' ? 'Test rejection' : null
+      };
+      for (const key of ['order_item_number', 'item_number', 'item_code']) {
+        if (key in row && row[key] != null) row[key] = `${row[key]}-${suffix}`.slice(0, 40);
+      }
+      eligibilityItemIds.push(itemId);
+      return row;
+    });
+    await db('order_items').insert(itemRows);
+    return orderId;
+  };
+
+  const allowedOrderId = await createOrder('ready', [
+    { itemStatus: 'confirmed', amount: 75, label: 'Confirmed' },
+    { itemStatus: 'preparing', amount: 75, label: 'Preparing' },
+    { itemStatus: 'ready', amount: 75, label: 'Ready' },
+    { itemStatus: 'served', amount: 75, label: 'Served' },
+    { itemStatus: 'pending', amount: 1000, label: 'Pending item' },
+    { itemStatus: 'rejected', amount: 1000, label: 'Rejected item' }
+  ]);
+  const pendingOrderId = await createOrder('pending', [{ itemStatus: 'ready', amount: 1000, label: 'Pending order item' }]);
+  const rejectedOrderId = await createOrder('rejected', [{ itemStatus: 'ready', amount: 1000, label: 'Rejected order item' }]);
+  const excludedOrderId = await createOrder('excluded_from_bill', [{ itemStatus: 'ready', amount: 1000, label: 'Excluded order item' }]);
+
+  eligibilityTaxConfig = await db('restaurant_tax_config').where({ restaurant_id: restaurantId }).first();
+  assert.ok(eligibilityTaxConfig, 'billing eligibility fixture must include restaurant tax configuration');
+  await db('restaurant_tax_config').where({ id: eligibilityTaxConfig.id }).update({ gst_rate: 5, cgst_rate: 2.5, sgst_rate: 2.5 });
+
+  const financialYearDate = new Date();
+  const startYear = financialYearDate.getMonth() >= 3 ? financialYearDate.getFullYear() : financialYearDate.getFullYear() - 1;
+  const financialYear = `${String(startYear).slice(-2)}-${String(startYear + 1).slice(-2)}`;
+  eligibilitySequence = {
+    financialYear,
+    row: await db('invoice_sequences').where({ restaurant_id: restaurantId, financial_year: financialYear }).first()
+  };
+
+  const response = await request(app('waiter')).post(`/sessions/${eligibilitySessionId}/bill`).send({});
+  assert.equal(response.status, 201, JSON.stringify(response.body));
+  const generatedBillId = response.body.data.bill_id;
+  createdBillIds.push(generatedBillId);
+  const generatedBill = await db('bills').where({ id: generatedBillId }).first();
+  assert.equal(Number(generatedBill.subtotal), 300);
+  assert.equal(Number(generatedBill.cgst_amount), 7.5);
+  assert.equal(Number(generatedBill.sgst_amount), 7.5);
+  assert.equal(Number(generatedBill.total_amount), 315);
+
+  const lines = await db('bill_line_items').where({ bill_id: generatedBillId }).orderBy('item_name');
+  assert.equal(lines.length, 4);
+  assert.deepEqual(new Set(lines.map((line) => line.order_id)), new Set([allowedOrderId]));
+  const billOrders = await db('bill_orders').where({ bill_id: generatedBillId });
+  const inclusionByOrder = new Map(billOrders.map((row) => [row.order_id, row.inclusion_status]));
+  assert.equal(inclusionByOrder.get(allowedOrderId), 'included');
+  assert.equal(inclusionByOrder.get(pendingOrderId), 'excluded');
+  assert.equal(inclusionByOrder.get(rejectedOrderId), 'excluded');
+  assert.equal(inclusionByOrder.get(excludedOrderId), 'excluded');
+});
+
+test('19 amendment re-evaluates item and order eligibility after rejection', async () => {
+  const initialBill = await db('bills').where({ session_id: eligibilitySessionId, is_active: 1 }).first();
+  assert.ok(initialBill, 'eligibility bill must have been generated first');
+  const initiallyIncluded = await db('bill_line_items').where({ bill_id: initialBill.id }).orderBy('id');
+  const rejectedItemId = initiallyIncluded[0].order_item_id;
+  await db('order_items').where({ id: rejectedItemId }).update({ status: 'rejected', rejection_reason: 'Rejected after bill generation' });
+
+  const response = await request(app('waiter')).post(`/bills/${initialBill.id}/amend`).send({});
+  assert.equal(response.status, 201, JSON.stringify(response.body));
+  const amendedBillId = response.body.data.bill_id;
+  createdBillIds.push(amendedBillId);
+  const amendedBill = await db('bills').where({ id: amendedBillId }).first();
+  assert.equal(Number(amendedBill.subtotal), 225);
+  assert.equal(Number(amendedBill.total_amount), 236.26);
+  const amendedLines = await db('bill_line_items').where({ bill_id: amendedBillId });
+  assert.equal(amendedLines.length, 3);
+  assert.equal(amendedLines.some((line) => line.order_item_id === rejectedItemId), false);
+  const amendedOrders = await db('bill_orders').where({ bill_id: amendedBillId });
+  assert.equal(amendedOrders.filter((row) => row.inclusion_status === 'included').length, 1);
 });

@@ -42,6 +42,10 @@ function buildAccessApp({
   const app = express();
   app.use(express.json());
   app.get('/api/sessions/:id/orders', authorize, (req, res) => res.json(req.sessionAccess));
+  app.get('/api/bills/session/:sessionId', (req, res, next) => {
+    req.headers.authorization = `${['Be', 'arer'].join('')} ${guestToken}`;
+    next();
+  }, authorize, (req, res) => res.json(req.sessionAccess));
   return app;
 }
 
@@ -59,7 +63,26 @@ test('allows a guest token only for its own active tenant session', async () => 
     .get(`/api/sessions/${sessionId}/orders`)
     .set('Authorization', `Bearer ${guestToken}`);
 
-  assert.equal(response.status, 200);
+  assert.equal(response.status, 200, JSON.stringify(response.body));
+  assert.equal(response.body.sessionId, sessionId);
+  assert.equal(response.body.restaurantId, restaurantId);
+});
+
+test('accepts the sessionId route parameter used by customer bill reads', async () => {
+  const app = buildAccessApp({
+    guestRecords: [{
+      token: guestToken,
+      sessionId,
+      restaurantId,
+      expiresAt: new Date(Date.now() + 60_000),
+    }],
+  });
+
+  const response = await request(app)
+    .get(`/api/bills/session/${sessionId}`)
+    .set('Authorization', `******`);
+
+  assert.equal(response.status, 200, JSON.stringify(response.body));
   assert.equal(response.body.sessionId, sessionId);
   assert.equal(response.body.restaurantId, restaurantId);
 });

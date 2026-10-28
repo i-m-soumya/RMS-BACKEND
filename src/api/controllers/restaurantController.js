@@ -198,7 +198,11 @@ export const getTable = async (req, res, next) => {
       return res.status(410).json({ code: 'RESTAURANT_UNAVAILABLE', message: 'Restaurant is currently unavailable' });
     }
 
-    const table = await findRestaurantTable(restaurant.id, tableNumber);
+    const [tableById] = await db('tables')
+      .where({ id: tableNumber, restaurant_id: restaurant.id, is_active: 1 })
+      .whereNull('deleted_at')
+      .limit(1);
+    const table = tableById || await findRestaurantTable(restaurant.id, tableNumber);
 
     if (!table) {
       return res.status(404).json({ code: 'TABLE_NOT_FOUND', message: 'Table not found' });

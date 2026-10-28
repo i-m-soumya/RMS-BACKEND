@@ -47,7 +47,7 @@ export function createSessionOrdersAccess({
     }
 
     const token = tokenMatch[1];
-    const sessionId = req.params.id;
+    const sessionId = req.params.id || req.params.sessionId;
     const now = new Date();
 
     try {

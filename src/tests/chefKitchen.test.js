@@ -123,6 +123,16 @@ test('generated bill excludes rejected item and hand-calculates subtotal, GST, a
   assert.equal(Number(bill.total_amount), 315);
 });
 
+test('generated bill includes orders marked ready by the kitchen', async () => {
+  const x = await makeOrder({ statuses: ['ready'], orderStatus: 'ready' });
+  const response = await request(app('waiter')).post(`/bills/${x.sessionId}/generate`).send({});
+  assert.equal(response.status, 201, JSON.stringify(response.body));
+  const bill = await db('bills').where({ id: response.body.data.bill_id }).first();
+  created.bills.push(bill.id);
+  assert.equal(Number(bill.subtotal), 100);
+  assert.equal(await db('bill_line_items').where({ bill_id: bill.id, order_item_id: x.itemIds[0] }).count({ count: '*' }).then((rows) => Number(rows[0].count)), 1);
+});
+
 test('generated bill excludes a rejected whole order', async () => {
   const rejected = await makeOrder({ orderStatus: 'rejected', statuses: ['served'] });
   const excluded = await makeOrder({ orderStatus: 'excluded_from_bill', statuses: ['served'] });

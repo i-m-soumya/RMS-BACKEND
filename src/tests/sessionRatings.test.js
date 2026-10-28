@@ -301,6 +301,14 @@ async function cleanup() {
 test('customers may submit one post-bill session rating with tenant and item ownership checks', async (t) => {
   await setup();
   try {
+    await t.test('resolves table QR IDs only inside the restaurant tenant', async () => {
+      const tableResponse = await request(app).get(`/api/restaurants/${restaurantA.id}/tables/${tableA.id}`);
+      const foreignTableResponse = await request(app).get(`/api/restaurants/${restaurantA.id}/tables/${tableB.id}`);
+      assert.equal(tableResponse.status, 200);
+      assert.equal(tableResponse.body.id, tableA.id);
+      assert.equal(foreignTableResponse.status, 404);
+    });
+
     await t.test('rejects feedback before a bill is generated', async () => {
       const response = await request(app)
         .post(`/api/restaurants/${restaurantA.slug}/sessions/${sessionA.id}/rating`)
