@@ -27,15 +27,11 @@ export const appConfig = {
   paymentProvider: 'dummy',
   features: { stock: false },
   captcha: { enabled: false },
-  // API and console CORS allowlist; local ports cover Astro, Vite, and the API.
+  // API, customer app, and console CORS allowlist; local ports cover development.
   corsOrigins: [
-    'https://restro360.tech',
-    'https://www.restro360.tech',
+    'https://app.restro360.tech',
     'https://console.restro360.tech',
     'http://localhost:3000',
-    'http://localhost:4321',
-    'http://localhost:4322',
-    'http://localhost:4800',
     'http://localhost:5173',
     'http://localhost:4173',
   ],

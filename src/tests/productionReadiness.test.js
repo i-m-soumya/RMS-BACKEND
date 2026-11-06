@@ -49,6 +49,12 @@ test('socket auth only trusts the verified JWT restaurant_id', () => {
 });
 
 test('CORS parsing tolerates missing or malformed values safely', () => {
+  const defaultOrigins = parseCorsOrigins();
+  assert.ok(Array.isArray(defaultOrigins));
+  assert.ok(defaultOrigins.includes('https://app.restro360.tech'));
+  assert.ok(defaultOrigins.includes('https://console.restro360.tech'));
+  assert.ok(!defaultOrigins.includes('https://restro360.tech'));
+
   assert.deepEqual(parseCorsOrigins('https://app.example.com, https://console.example.com'), [
     'https://app.example.com',
     'https://console.example.com'
