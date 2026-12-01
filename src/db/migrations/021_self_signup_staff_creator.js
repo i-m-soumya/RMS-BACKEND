@@ -12,7 +12,7 @@ export async function up() {
   `);
 
   if (Number(rows[0]?.count || 0) > 0) {
-    await db.raw('ALTER TABLE `staff` DROP CHECK `chk_staff_created_by`');
+    await db.raw('ALTER TABLE `staff` DROP CONSTRAINT `chk_staff_created_by`');
   }
 
   await db.raw(`

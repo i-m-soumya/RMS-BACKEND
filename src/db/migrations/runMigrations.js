@@ -19,6 +19,8 @@ import { MIGRATION_ID as SELF_SIGNUP_MIGRATION_ID, up as migrateSelfSignup } fro
 import { MIGRATION_ID as SELF_SIGNUP_STAFF_CREATOR_MIGRATION_ID, up as migrateSelfSignupStaffCreator } from './021_self_signup_staff_creator.js';
 import { MIGRATION_ID as MANUAL_INVENTORY_MIGRATION_ID, up as migrateManualInventory } from './022_manual_inventory.js';
 import { MIGRATION_ID as SUBSCRIPTION_TRIAL_DETAILS_MIGRATION_ID, up as migrateSubscriptionTrialDetails } from './023_subscription_trial_details.js';
+import { MIGRATION_ID as GUIDED_SETUP_STATE_MIGRATION_ID, up as migrateGuidedSetupState } from './024_guided_setup_state.js';
+import { MIGRATION_ID as SIGNUP_RAZORPAY_SUBSCRIPTION_MIGRATION_ID, up as migrateSignupRazorpaySubscription } from './025_signup_razorpay_subscription.js';
 
 async function ensureMigrationsTable() {
   const exists = await db.schema.hasTable('schema_migrations');
@@ -100,6 +102,8 @@ async function run() {
     await applyMigration(SELF_SIGNUP_STAFF_CREATOR_MIGRATION_ID, migrateSelfSignupStaffCreator);
     await applyMigration(MANUAL_INVENTORY_MIGRATION_ID, migrateManualInventory);
     await applyMigration(SUBSCRIPTION_TRIAL_DETAILS_MIGRATION_ID, migrateSubscriptionTrialDetails);
+    await applyMigration(GUIDED_SETUP_STATE_MIGRATION_ID, migrateGuidedSetupState);
+    await applyMigration(SIGNUP_RAZORPAY_SUBSCRIPTION_MIGRATION_ID, migrateSignupRazorpaySubscription);
 
     console.log('Migrations complete.');
     process.exit(0);

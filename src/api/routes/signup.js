@@ -12,6 +12,7 @@ router.post('/:token/email-otp/verify', signup.verifyEmailOtp);
 router.post('/:token/mobile-otp/send', signup.sendMobileOtp);
 router.post('/:token/mobile-otp/verify', signup.verifyMobileOtp);
 router.post('/:token/password', signup.setPassword);
+router.post('/:token/trial/subscription', signup.createTrialSubscription);
 router.post('/:token/trial/confirm', signup.confirmTrial);
 
 export default router;

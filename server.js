@@ -144,21 +144,6 @@ app.use(notFoundHandler);
 app.use(errorHandler);
 setupSockets(io);
 
-await connectRedis().catch((error) => {
-  logger.warn({ err: error.message }, 'Redis connection unavailable during startup');
-});
-await startMailQueue().catch((error) => {
-  logger.error({ err: error.message }, 'Mail queue could not start');
-});
-
-const startupDbHealth = await checkDbHealth();
-if (!startupDbHealth.ok) {
-  logger.warn({
-    code: startupDbHealth.code,
-    message: startupDbHealth.message
-  }, 'Database health check failed during startup');
-}
-
 const PORT = Number(process.env.PORT || 3000);
 let shutdownInProgress = false;
 
@@ -218,4 +203,21 @@ process.on('SIGINT', () => {
 
 httpServer.listen(PORT, '0.0.0.0', () => {
   logger.info({ port: PORT, environment: process.env.NODE_ENV || 'development' }, 'RMS API & Socket Server running');
+
+  void connectRedis()
+    .then(() => startMailQueue())
+    .catch((error) => {
+      logger.warn({ err: error.message }, 'Redis or mail queue unavailable after startup');
+    });
+
+  void checkDbHealth().then((startupDbHealth) => {
+    if (!startupDbHealth.ok) {
+      logger.warn({
+        code: startupDbHealth.code,
+        message: startupDbHealth.message
+      }, 'Database health check failed after startup');
+    }
+  }).catch((error) => {
+    logger.warn({ code: error.code, message: error.message }, 'Database health check failed after startup');
+  });
 });

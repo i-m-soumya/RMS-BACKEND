@@ -159,6 +159,12 @@ export const createStaffSchema = z.object({
   role: z.enum(['waiter', 'chef']),
 });
 
+export const updateStaffSchema = z.object({
+  name: z.string().trim().min(2).max(100).optional(),
+  phone: z.string().trim().min(7).max(15).optional().nullable(),
+  role: z.enum(['waiter', 'chef']).optional(),
+}).refine((value) => Object.keys(value).length > 0, 'At least one field is required');
+
 export const staffIdParamSchema = z.object({
   id: uuidSchema,
 });

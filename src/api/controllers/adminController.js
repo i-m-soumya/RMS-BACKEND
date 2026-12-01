@@ -1322,9 +1322,30 @@ export const uploadMenuCategoryImage = async (req, res, next) => {
   }
 };
 
+export const uploadRestaurantLogo = async (req, res, next) => {
+  try {
+    if (!req.file) return res.status(400).json({ error: 'Image file is required' });
+
+    const restaurantId = req.user.restaurantId;
+    const [restaurant] = await db('restaurants')
+      .where({ id: restaurantId })
+      .whereNull('deleted_at')
+      .select('id')
+      .limit(1);
+    if (!restaurant) return res.status(404).json({ error: 'Restaurant not found' });
+
+    const imageUrl = await persistImage(req, req.file, restaurantId, 'logo');
+    await db('restaurants').where({ id: restaurantId }).update({ logo_url: imageUrl, updated_at: new Date() });
+    return res.status(201).json({ data: { image_url: imageUrl } });
+  } catch (error) {
+    next(error);
+  }
+};
+
 export const uploadMenuItemImage = async (req, res, next) => {
   try {
     if (!req.file) return res.status(400).json({ error: 'Image file is required' });
+    if (req.file.size > 512 * 1024) return res.status(413).json({ error: 'Menu item images must be 512KB or smaller.' });
 
     const restaurantId = req.user.restaurantId;
     const { id: menuItemId } = req.params;
@@ -1573,6 +1594,42 @@ export const createStaff = async (req, res, next) => {
     if (hasDupEntryOnGeneratedUnique(error)) {
       return res.status(409).json({ error: 'An active staff account with this email already exists for this restaurant' });
     }
+    next(error);
+  }
+};
+
+export const updateStaff = async (req, res, next) => {
+  try {
+    const restaurantId = req.user.restaurantId;
+    const { id } = req.params;
+    const [existing] = await db('staff')
+      .where({ id, restaurant_id: restaurantId })
+      .whereNull('deleted_at')
+      .whereIn('role', ['waiter', 'chef'])
+      .select('id', 'role')
+      .limit(1);
+
+    if (!existing) return res.status(404).json({ error: 'Staff account not found' });
+
+    await db.transaction(async (trx) => {
+      await trx('staff')
+        .where({ id, restaurant_id: restaurantId })
+        .whereNull('deleted_at')
+        .update({ ...req.body, updated_at: new Date() });
+
+      if (req.body.role && req.body.role !== existing.role) {
+        await trx('staff_sessions')
+          .where({ staff_id: id, status: 'active' })
+          .update({ status: 'revoked', invalidated_at: new Date() });
+      }
+    });
+
+    const [staff] = await db('staff')
+      .where({ id, restaurant_id: restaurantId })
+      .select('id', 'name', 'email', 'phone', 'role', 'access')
+      .limit(1);
+    return res.json({ data: staff });
+  } catch (error) {
     next(error);
   }
 };

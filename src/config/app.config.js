@@ -24,8 +24,10 @@ export const appConfig = {
   },
   // Replace both test providers before accepting public signups.
   smsProvider: 'dummy',
-  paymentProvider: 'dummy',
-  features: { stock: false },
+  get paymentProvider() {
+    return process.env.PAYMENT_PROVIDER?.trim() || 'dummy';
+  },
+  features: { stock: true },
   captcha: { enabled: false },
   // API, customer app, and console CORS allowlist; local ports cover development.
   corsOrigins: [

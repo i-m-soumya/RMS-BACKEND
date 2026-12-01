@@ -100,7 +100,7 @@ async function ensureStaffActivityActionConstraint() {
   }
 
   if (await hasConstraint('staff_activity_log', 'chk_activity_log_action')) {
-    await db.raw('ALTER TABLE staff_activity_log DROP CHECK chk_activity_log_action');
+    await db.raw('ALTER TABLE staff_activity_log DROP CONSTRAINT chk_activity_log_action');
   }
 
   await db.raw(`

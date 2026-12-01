@@ -6,7 +6,7 @@ import { appConfig } from '../../config/app.config.js';
 import { logger } from '../../config/logger.js';
 import { redis, connectRedis } from '../../services/redis.js';
 import { DummySmsProvider, RealSmsProvider } from '../../services/signupProviders.js';
-import { getPaymentProvider } from '../../services/payments.js';
+import { getPaymentProvider, RazorpayPaymentProvider } from '../../services/payments.js';
 import { enqueueMail } from '../../mailer/queue.js';
 import { verifySignupCaptcha } from '../../services/signupCaptcha.js';
 import { issueStaffSession } from './authController.js';
@@ -32,9 +32,30 @@ const passwordSchema = z.object({ password: z.string().min(8).max(128) });
 const confirmSchema = z.object({
   autopayConsent: z.literal(true),
   idempotencyKey: z.string().trim().min(8).max(128),
+  razorpayPaymentId: z.string().trim().min(1).max(150).optional(),
+  razorpaySubscriptionId: z.string().trim().min(1).max(150).optional(),
+  razorpaySignature: z.string().regex(/^[a-f\d]{64}$/i).optional(),
   simulate: z.enum(['success', 'fail']).optional(),
 });
-const onboardingSchema = z.object({ status: z.enum(['done', 'skipped']) });
+const onboardingSchema = z.object({ status: z.enum(['pending', 'done', 'skipped']) });
+const onboardingStateSchema = z.object({
+  currentStepKey: z.enum(['profile', 'tables_qr', 'menu_categories', 'menu_items', 'addons', 'stock', 'staff', 'tax_billing']).optional(),
+  wizardDismissed: z.boolean().optional(),
+  wizardReplaying: z.boolean().optional(),
+  checklistDismissed: z.boolean().optional(),
+  tourCompleted: z.boolean().optional(),
+}).strict().refine((value) => Object.keys(value).length > 0);
+const ONBOARDING_STEPS = [
+  'profile',
+  'tables_qr',
+  'menu_categories',
+  'menu_items',
+  'addons',
+  'stock',
+  'staff',
+  'tax_billing',
+];
+const DATA_DERIVED_STEPS = new Set(['profile', 'tables_qr', 'menu_categories', 'menu_items', 'stock', 'staff']);
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function sendError(res, status, code, message, retryAfter) {
@@ -65,6 +86,11 @@ function hashOtp(token, channel, code) {
 
 function normalizeEmail(value) {
   return value.trim().toLowerCase();
+}
+
+function getConsoleUrl() {
+  const configured = process.env.CONSOLE_URL?.trim();
+  return (configured || 'https://console.restro360.tech').replace(/\/+$/, '');
 }
 
 function normalizeMobile(value) {
@@ -146,6 +172,7 @@ export function getPlan(_req, res) {
     trialPriceInr: appConfig.plan.trialPriceInr,
     standardPriceInr: appConfig.plan.standardPriceInr,
     gst: appConfig.plan.gst,
+    paymentProvider: appConfig.paymentProvider,
     testMode: {
       sms: appConfig.smsProvider === 'dummy',
       payment: appConfig.paymentProvider === 'dummy',
@@ -468,24 +495,27 @@ async function createRestaurantAndSubscription(trx, signup, idempotencyKey, auto
     updated_at: now,
   });
 
-  const steps = [
-    ['tables_qr', true],
-    ['staff', false],
-    ['menu', false],
-    ...(appConfig.features.stock ? [['stock', false]] : []),
-  ];
-  for (const [stepKey, required] of steps) {
+  for (const stepKey of ONBOARDING_STEPS) {
     await trx('onboarding_progress').insert({
       id: randomUUID(),
       restaurant_id: restaurantId,
       staff_id: staffId,
       step_key: stepKey,
-      required: required ? 1 : 0,
+      required: 0,
       status: 'pending',
       created_at: now,
       updated_at: now,
     });
   }
+  await trx('onboarding_state').insert({
+    restaurant_id: restaurantId,
+    owner_staff_id: staffId,
+    current_step_key: 'profile',
+    wizard_dismissed: 0,
+    checklist_dismissed: 0,
+    created_at: now,
+    updated_at: now,
+  });
 
   const subscription = {
     id: randomUUID(),
@@ -522,6 +552,72 @@ async function createRestaurantAndSubscription(trx, signup, idempotencyKey, auto
   return subscription;
 }
 
+export async function createTrialSubscription(req, res) {
+  try {
+    const signup = await findSignupOrRespond(req, res);
+    if (!signup) return;
+    if (!['trial', 'done'].includes(signup.step) || !signup.password_hash || !signup.email_verified_at || !signup.mobile_verified_at) {
+      return sendError(res, 409, 'STEP_ORDER', 'Complete verification and password setup before authorizing autopay.');
+    }
+    if (appConfig.paymentProvider !== 'razorpay') {
+      return sendError(res, 409, 'PAYMENT_PROVIDER_DISABLED', 'Razorpay checkout is not enabled.');
+    }
+
+    const provider = getPaymentProvider(appConfig.paymentProvider);
+    if (!(provider instanceof RazorpayPaymentProvider)) {
+      return sendError(res, 503, 'PAYMENT_PROVIDER_UNAVAILABLE', 'Razorpay checkout is unavailable.');
+    }
+    const outcome = await db.transaction(async (trx) => {
+      const lockedSignup = await trx('pending_signups')
+        .where({ token: signup.token })
+        .where('expires_at', '>', new Date())
+        .forUpdate()
+        .first();
+      if (!lockedSignup) throw Object.assign(new Error('Signup expired'), { code: 'SIGNUP_NOT_FOUND' });
+
+      const trialEnd = lockedSignup.provider_trial_end
+        ? new Date(lockedSignup.provider_trial_end)
+        : new Date(Math.floor(addMonths(new Date(), appConfig.plan.trialMonths).getTime() / 1000) * 1000);
+      let providerResult;
+      if (lockedSignup.provider_subscription_id) {
+        providerResult = { providerSubscriptionId: lockedSignup.provider_subscription_id };
+      } else {
+        providerResult = await provider.createTrialSubscription({
+          signup: lockedSignup,
+          trialEnd,
+        });
+        await trx('pending_signups').where({ token: lockedSignup.token }).update({
+          provider_subscription_id: providerResult.providerSubscriptionId,
+          provider_trial_end: trialEnd,
+        });
+      }
+      return {
+        subscriptionId: providerResult.providerSubscriptionId,
+        trialEnd,
+        keyId: provider.getPublicKeyId(),
+      };
+    });
+
+    return res.json({
+      subscriptionId: outcome.subscriptionId,
+      keyId: outcome.keyId,
+      trialEnd: outcome.trialEnd.toISOString(),
+      amountInr: appConfig.plan.standardPriceInr,
+      currency: 'INR',
+    });
+  } catch (error) {
+    if (error.code === 'SIGNUP_NOT_FOUND') return sendError(res, 404, 'SIGNUP_NOT_FOUND', 'This signup could not be found or has expired.');
+    if (error.code === 'PAYMENT_NOT_CONFIGURED') return sendError(res, 503, error.code, 'Razorpay is not configured. Please contact support.');
+    logger.error({
+      requestId: req.requestId,
+      code: error.code || 'UNKNOWN',
+      statusCode: error.statusCode,
+    }, 'Razorpay subscription creation failed');
+    if (error.statusCode === 401) return sendError(res, 401, 'PAYMENT_AUTH_FAILED', 'Razorpay rejected the configured API credentials.');
+    return sendError(res, 500, 'PAYMENT_PROVIDER_ERROR', 'Unable to start autopay setup right now. Please retry.');
+  }
+}
+
 export async function confirmTrial(req, res) {
   const parsed = confirmSchema.safeParse(req.body);
   if (!parsed.success) return validationError(res);
@@ -535,21 +631,49 @@ export async function confirmTrial(req, res) {
       return sendError(res, 400, 'INVALID_REQUEST', 'Simulation is only available in test mode.');
     }
 
-    const autopayConsentAt = new Date();
+    const provider = getPaymentProvider(appConfig.paymentProvider);
     const existingSubscription = await db('subscriptions').where({ signup_id: signup.token }).first();
-    const paymentResult = existingSubscription
-      ? {
+    let paymentResult;
+    if (provider instanceof RazorpayPaymentProvider) {
+      const { razorpayPaymentId, razorpaySubscriptionId, razorpaySignature } = parsed.data;
+      if (!razorpayPaymentId || !razorpaySubscriptionId || !razorpaySignature) {
+        return sendError(res, 400, 'PAYMENT_FIELDS_REQUIRED', 'Payment authorization details are required.');
+      }
+      if (!signup.provider_subscription_id || razorpaySubscriptionId !== signup.provider_subscription_id) {
+        return sendError(res, 400, 'SUBSCRIPTION_MISMATCH', 'The payment does not match this signup.');
+      }
+      if (!provider.verifySubscriptionPayment({
+        paymentId: razorpayPaymentId,
+        subscriptionId: razorpaySubscriptionId,
+        signature: razorpaySignature,
+      })) {
+        return sendError(res, 400, 'PAYMENT_SIGNATURE_INVALID', 'The payment authorization could not be verified.');
+      }
+      paymentResult = {
+        status: 'trial',
+        provider: 'razorpay',
+        providerCustomerId: null,
+        providerSubscriptionId: razorpaySubscriptionId,
+        providerPaymentId: razorpayPaymentId,
+      };
+    } else {
+      paymentResult = existingSubscription
+        ? {
           status: existingSubscription.status,
           provider: existingSubscription.provider,
           providerCustomerId: existingSubscription.provider_customer_id,
           providerSubscriptionId: existingSubscription.provider_subscription_id,
         }
-      : await getPaymentProvider(appConfig.paymentProvider).createTrialSubscription({
+        : await provider.createTrialSubscription({
           signup,
           idempotencyKey: parsed.data.idempotencyKey,
         });
+    }
 
-    const trialEnd = addMonths(new Date(), appConfig.plan.trialMonths);
+    const autopayConsentAt = new Date();
+    const trialEnd = signup.provider_trial_end
+      ? new Date(signup.provider_trial_end)
+      : addMonths(new Date(), appConfig.plan.trialMonths);
     const outcome = await db.transaction(async (trx) => {
       const lockedSignup = await trx('pending_signups')
         .where({ token: signup.token })
@@ -613,14 +737,14 @@ export async function confirmTrial(req, res) {
         to: outcome.staff.email,
         ownerName: outcome.staff.name,
         restaurantName: signup.restaurant_name,
-        consoleUrl: `https://console.restro360.tech`,
+        consoleUrl: getConsoleUrl(),
         idempotencyKey: `welcome-${signupRef(signup.token)}`,
       });
     } catch (error) {
       logger.error({ signupRef: signupRef(signup.token), code: error.code }, 'Welcome email could not be queued');
     }
 
-    const redirectUrl = `https://console.restro360.tech/start?code=${encodeURIComponent(outcome.code)}`;
+    const redirectUrl = `${getConsoleUrl()}/start?code=${encodeURIComponent(outcome.code)}`;
     logger.info({ signupRef: signupRef(signup.token), event: 'trial_confirmed' }, 'Signup trial provisioned');
     return res.json({
       step: 'done',
@@ -675,31 +799,146 @@ export async function exchangeHandoffCode(req, res) {
   }
 }
 
+async function ensureOnboardingState(restaurantId, userId) {
+  let state = await db('onboarding_state').where({ restaurant_id: restaurantId }).first();
+  if (!state) {
+    const ownerStep = await db('onboarding_progress')
+      .where({ restaurant_id: restaurantId })
+      .orderBy('created_at', 'asc')
+      .first('staff_id');
+    const ownerStaffId = ownerStep?.staff_id || userId;
+    await db('onboarding_state').insert({
+      restaurant_id: restaurantId,
+      owner_staff_id: ownerStaffId,
+      current_step_key: 'profile',
+      wizard_dismissed: 0,
+      checklist_dismissed: 0,
+    }).onConflict('restaurant_id').ignore();
+    state = await db('onboarding_state').where({ restaurant_id: restaurantId }).first();
+  }
+
+  const ownerStaffId = state.owner_staff_id || userId;
+  const existing = new Set((await db('onboarding_progress')
+    .where({ restaurant_id: restaurantId })
+    .select('step_key')).map((step) => step.step_key));
+  const ownerStep = await db('onboarding_progress')
+    .where({ restaurant_id: restaurantId })
+    .orderBy('created_at', 'asc')
+    .first('staff_id');
+  const staffId = ownerStep?.staff_id || ownerStaffId;
+  for (const stepKey of ONBOARDING_STEPS) {
+    if (existing.has(stepKey)) continue;
+    await db('onboarding_progress').insert({
+      id: randomUUID(),
+      restaurant_id: restaurantId,
+      staff_id: staffId,
+      step_key: stepKey,
+      required: 0,
+      status: 'pending',
+    }).onConflict(['restaurant_id', 'step_key']).ignore();
+  }
+  if (!state.owner_staff_id) {
+    await db('onboarding_state').where({ restaurant_id: restaurantId }).update({ owner_staff_id: ownerStaffId });
+    state.owner_staff_id = ownerStaffId;
+  }
+  return state;
+}
+
+function isOnboardingOwner(req, state) {
+  return Boolean(req.user?.id && state.owner_staff_id === req.user.id);
+}
+
+export async function requireOnboardingOwnerDuringSetup(req, res, next) {
+  try {
+    const state = await ensureOnboardingState(req.user.restaurantId, req.user.id);
+    if (Boolean(state.wizard_dismissed) && !Boolean(state.wizard_replaying)) return next();
+    if (!isOnboardingOwner(req, state)) return sendError(res, 403, 'OWNER_REQUIRED', 'Only the restaurant owner can change setup data.');
+    return next();
+  } catch (error) {
+    logger.error({ code: error.code }, 'Onboarding setup permission check failed');
+    return sendError(res, 503, 'ONBOARDING_UNAVAILABLE', 'Unable to verify setup permissions.');
+  }
+}
+
 export async function getOnboardingProgress(req, res) {
   try {
-    const steps = await db('onboarding_progress')
-      .where({ restaurant_id: req.user.restaurantId })
-      .orderBy('created_at', 'asc')
-      .select('step_key as key', 'required', 'status');
-    const completed = steps.every((step) => step.status === 'done' || step.status === 'skipped');
-    const [tables, qrCodes, staff, categories, items, subscription] = await Promise.all([
-      db('tables').where({ restaurant_id: req.user.restaurantId }).count({ count: 'id' }).first(),
-      db('table_qr_codes').where({ restaurant_id: req.user.restaurantId }).count({ count: 'id' }).first(),
-      db('staff').where({ restaurant_id: req.user.restaurantId }).whereIn('role', ['waiter', 'chef']).count({ count: 'id' }).first(),
-      db('menu_categories').where({ restaurant_id: req.user.restaurantId }).whereNull('deleted_at').count({ count: 'id' }).first(),
-      db('menu_items').where({ restaurant_id: req.user.restaurantId }).whereNull('deleted_at').count({ count: 'id' }).first(),
-      db('subscriptions').where({ restaurant_id: req.user.restaurantId }).select('trial_end as trialEndsAt', 'standard_price as standardPriceInr').first(),
+    const restaurantId = req.user.restaurantId;
+    const state = await ensureOnboardingState(restaurantId, req.user.id);
+    const [storedSteps, tables, qrCodes, staff, categories, items, addons, ingredients, restaurant, subscription] = await Promise.all([
+      db('onboarding_progress')
+        .where({ restaurant_id: restaurantId })
+        .whereIn('step_key', ONBOARDING_STEPS)
+        .select('step_key as key', 'required', 'status'),
+      db('tables').where({ restaurant_id: restaurantId }).whereNull('deleted_at').count({ count: 'id' }).first(),
+      db('table_qr_codes').where({ restaurant_id: restaurantId }).count({ count: 'id' }).first(),
+      db('staff').where({ restaurant_id: restaurantId }).whereIn('role', ['waiter', 'chef']).whereNull('deleted_at').count({ count: 'id' }).first(),
+      db('menu_categories').where({ restaurant_id: restaurantId }).whereNull('deleted_at').count({ count: 'id' }).first(),
+      db('menu_items').where({ restaurant_id: restaurantId }).whereNull('deleted_at').count({ count: 'id' }).first(),
+      db('menu_addons').where({ restaurant_id: restaurantId }).whereNull('deleted_at').count({ count: 'id' }).first(),
+      db('ingredients').where({ restaurant_id: restaurantId }).whereNull('deleted_at').count({ count: 'id' }).first(),
+      db('restaurants').where({ id: restaurantId }).first('name', 'address', 'city', 'state', 'pincode', 'gst_registered'),
+      db('subscriptions').where({ restaurant_id: restaurantId }).select('trial_end as trialEndsAt', 'standard_price as standardPriceInr').first(),
     ]);
+    const setup = {
+      tableCount: Number(tables?.count || 0),
+      qrCount: Number(qrCodes?.count || 0),
+      staffCount: Number(staff?.count || 0),
+      categoryCount: Number(categories?.count || 0),
+      itemCount: Number(items?.count || 0),
+      addonCount: Number(addons?.count || 0),
+      ingredientCount: Number(ingredients?.count || 0),
+      profileComplete: Boolean(
+        restaurant?.name?.trim()
+        && restaurant?.address?.trim()
+        && restaurant?.city?.trim()
+        && restaurant?.state?.trim()
+        && restaurant?.pincode?.trim(),
+      ),
+      gstRegistered: Boolean(restaurant?.gst_registered),
+    };
+    const derivedDone = new Set();
+    if (setup.profileComplete) derivedDone.add('profile');
+    if (setup.tableCount > 0 && setup.qrCount >= setup.tableCount) derivedDone.add('tables_qr');
+    if (setup.categoryCount > 0) derivedDone.add('menu_categories');
+    if (setup.itemCount > 0) derivedDone.add('menu_items');
+    if (setup.addonCount > 0) derivedDone.add('addons');
+    if (setup.ingredientCount > 0) derivedDone.add('stock');
+    if (setup.staffCount > 0) derivedDone.add('staff');
+    if (setup.gstRegistered) derivedDone.add('tax_billing');
+    const statusByKey = new Map(storedSteps.map((step) => [step.key, step.status]));
+    const steps = ONBOARDING_STEPS.map((key) => ({
+      key,
+      required: false,
+      status: derivedDone.has(key)
+        ? 'done'
+        : statusByKey.get(key) === 'skipped'
+          ? 'skipped'
+          : DATA_DERIVED_STEPS.has(key)
+            ? 'pending'
+            : statusByKey.get(key) === 'done'
+              ? 'done'
+              : 'pending',
+    }));
+    const completed = steps.every((step) => step.status === 'done');
+    const completedAt = completed ? (state.completed_at || new Date()) : null;
+    if ((completed && !state.completed_at) || (!completed && state.completed_at)) {
+      await db('onboarding_state').where({ restaurant_id: restaurantId }).update({
+        completed_at: completedAt,
+        updated_at: new Date(),
+      });
+    }
     return res.json({
-      steps: steps.map((step) => ({ ...step, required: Boolean(step.required) })),
+      steps,
       completed,
-      setup: {
-        tableCount: Number(tables?.count || 0),
-        qrCount: Number(qrCodes?.count || 0),
-        staffCount: Number(staff?.count || 0),
-        categoryCount: Number(categories?.count || 0),
-        itemCount: Number(items?.count || 0),
+      state: {
+        currentStepKey: state.current_step_key,
+        wizardDismissed: Boolean(state.wizard_dismissed),
+        wizardReplaying: Boolean(state.wizard_replaying),
+        checklistDismissed: Boolean(state.checklist_dismissed),
+        completedAt: completedAt ? new Date(completedAt).toISOString() : null,
+        tourCompletedAt: state.tour_completed_at ? new Date(state.tour_completed_at).toISOString() : null,
       },
+      setup,
       subscription: subscription ? {
         trialEndsAt: subscription.trialEndsAt,
         standardPriceInr: Number(subscription.standardPriceInr),
@@ -714,23 +953,49 @@ export async function getOnboardingProgress(req, res) {
 export async function updateOnboardingStep(req, res) {
   const parsed = onboardingSchema.safeParse(req.body);
   const key = typeof req.params.key === 'string' ? req.params.key : '';
-  if (!parsed.success || !['tables_qr', 'staff', 'menu', 'stock'].includes(key)) {
+  if (!parsed.success || !ONBOARDING_STEPS.includes(key)) {
     return sendError(res, 422, 'VALIDATION_ERROR', 'Choose a valid onboarding step and status.');
   }
   try {
+    const state = await ensureOnboardingState(req.user.restaurantId, req.user.id);
+    if (!isOnboardingOwner(req, state)) return sendError(res, 403, 'OWNER_REQUIRED', 'Only the restaurant owner can update setup progress.');
     const step = await db('onboarding_progress')
       .where({ restaurant_id: req.user.restaurantId, step_key: key })
       .first();
     if (!step) return sendError(res, 404, 'STEP_NOT_FOUND', 'That onboarding step is not available.');
-    if (step.required && parsed.data.status === 'skipped') {
-      return sendError(res, 422, 'REQUIRED_STEP', 'This onboarding step must be completed.');
-    }
     await db('onboarding_progress')
       .where({ restaurant_id: req.user.restaurantId, step_key: key })
       .update({ status: parsed.data.status, updated_at: new Date() });
+    await db('onboarding_state').where({ restaurant_id: req.user.restaurantId }).update({
+      current_step_key: ONBOARDING_STEPS[ONBOARDING_STEPS.indexOf(key) + 1] || key,
+      updated_at: new Date(),
+    });
     return getOnboardingProgress(req, res);
   } catch (error) {
     logger.error({ code: error.code }, 'Onboarding progress update failed');
     return sendError(res, 503, 'ONBOARDING_UNAVAILABLE', 'Unable to update onboarding progress.');
+  }
+}
+
+export async function updateOnboardingState(req, res) {
+  const parsed = onboardingStateSchema.safeParse(req.body);
+  if (!parsed.success) return sendError(res, 422, 'VALIDATION_ERROR', 'Choose valid setup state values.');
+  try {
+    const restaurantId = req.user.restaurantId;
+    const state = await ensureOnboardingState(restaurantId, req.user.id);
+    if (!isOnboardingOwner(req, state)) return sendError(res, 403, 'OWNER_REQUIRED', 'Only the restaurant owner can update setup state.');
+    const values = { updated_at: new Date() };
+    if (parsed.data.currentStepKey !== undefined) values.current_step_key = parsed.data.currentStepKey;
+    if (parsed.data.wizardDismissed !== undefined) values.wizard_dismissed = parsed.data.wizardDismissed ? 1 : 0;
+    if (parsed.data.wizardReplaying !== undefined) values.wizard_replaying = parsed.data.wizardReplaying ? 1 : 0;
+    if (parsed.data.checklistDismissed !== undefined) values.checklist_dismissed = parsed.data.checklistDismissed ? 1 : 0;
+    if (parsed.data.tourCompleted === true) values.tour_completed_at = new Date();
+    if (parsed.data.tourCompleted === false) values.tour_completed_at = null;
+    if (parsed.data.wizardDismissed === false) values.completed_at = null;
+    await db('onboarding_state').where({ restaurant_id: restaurantId }).update(values);
+    return getOnboardingProgress(req, res);
+  } catch (error) {
+    logger.error({ code: error.code }, 'Onboarding state update failed');
+    return sendError(res, 503, 'ONBOARDING_UNAVAILABLE', 'Unable to update setup state.');
   }
 }

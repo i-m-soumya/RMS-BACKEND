@@ -12,7 +12,7 @@ export function buildTableQrPayload(restaurantSlug, tableNumber) {
 
 export async function generateQrDataUrl(payload) {
   return QRCode.toDataURL(payload, {
-    errorCorrectionLevel: 'M',
+    errorCorrectionLevel: 'H',
     margin: 1,
     scale: 8,
     type: 'image/png',
@@ -21,7 +21,7 @@ export async function generateQrDataUrl(payload) {
 
 export async function generateQrPngBuffer(payload) {
   return QRCode.toBuffer(payload, {
-    errorCorrectionLevel: 'M',
+    errorCorrectionLevel: 'H',
     margin: 1,
     scale: 8,
     type: 'png',

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createHmac } from 'node:crypto';
 import test from 'node:test';
 import express from 'express';
 import request from 'supertest';
@@ -23,9 +24,10 @@ test('signup plan exposes the committed three-month trial and test-provider flag
     trialPriceInr: 0,
     standardPriceInr: 599,
     gst: 'as applicable',
+    paymentProvider: 'dummy',
     testMode: { sms: true, payment: true },
   });
-  assert.equal(appConfig.features.stock, false);
+  assert.equal(appConfig.features.stock, true);
 });
 
 test('signup validation errors use the API error envelope without querying account data', async () => {
@@ -63,7 +65,38 @@ test('dummy mobile OTP accepts only 0000 and trial payment never reports a charg
     providerSubscriptionId: null,
     providerPaymentId: null,
   });
-  await assert.rejects(() => new RazorpayPaymentProvider().createTrialSubscription(), /not implemented/);
+  const requests = [];
+  const razorpay = new RazorpayPaymentProvider({
+    client: {
+      subscriptions: {
+        create: async (payload) => {
+          requests.push(payload);
+          return { id: 'sub_test_123' };
+        },
+      },
+    },
+    keyId: 'rzp_test_id',
+    keySecret: 'test-secret',
+    planId: 'plan_test_123',
+  });
+  const trialEnd = new Date(Date.now() + 90 * 24 * 60 * 60 * 1000);
+  const subscription = await razorpay.createTrialSubscription({
+    signup: { token: 'a'.repeat(64) },
+    trialEnd,
+  });
+  assert.equal(subscription.providerSubscriptionId, 'sub_test_123');
+  assert.equal(requests[0].plan_id, 'plan_test_123');
+  assert.equal(requests[0].total_count, 1000);
+  assert.equal(requests[0].start_at, Math.floor(trialEnd.getTime() / 1000));
+
+  const paymentId = 'pay_test_123';
+  const subscriptionId = 'sub_test_123';
+  const signature = createHmac('sha256', 'test-secret')
+    .update(`${paymentId}|${subscriptionId}`)
+    .digest('hex');
+  assert.equal(razorpay.verifySubscriptionPayment({ paymentId, subscriptionId, signature }), true);
+  assert.equal(razorpay.verifySubscriptionPayment({ paymentId, subscriptionId, signature: '0'.repeat(64) }), false);
+  assert.equal(razorpay.verifySubscriptionPayment({ paymentId, subscriptionId, signature: 'not-a-signature' }), false);
 });
 
 test('verification and welcome templates include text and safe branded HTML', () => {

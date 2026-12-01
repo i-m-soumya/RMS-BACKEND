@@ -1,8 +1,13 @@
 import assert from 'node:assert/strict';
 import express from 'express';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import request from 'supertest';
 import test from 'node:test';
 import db from '../db/connection.js';
+import { uploadRestaurantLogo } from '../api/controllers/adminController.js';
+import { imageUpload } from '../api/middleware/imageUpload.js';
 import { getRestaurantProfile, updateRestaurantProfile, getRestaurantGst, updateRestaurantGst, getOperatingHours, updateOperatingHours, listRestaurantChangeRequests, createRestaurantChangeRequest } from '../api/controllers/settingsController.js';
 
 const adminId = 'e84eff68-3977-402c-aacb-a2f0f2062aa5';
@@ -13,12 +18,14 @@ const staffB = 'a8300000-0000-4000-8000-000000000002';
 const contactA = 'a8200000-0000-4000-8000-000000000001';
 const passwordHash = '$2b$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy';
 const validGstin = '27ABCDE1234F1Z5';
+const uploadsDirectory = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../uploads');
 
 function app(role = 'restaurant_admin', restaurantId = restaurantA) {
   const server = express(); server.use(express.json());
   const auth = (req, res, next) => { req.user = { id: restaurantId === restaurantA ? staffA : staffB, role, restaurantId }; next(); };
   const admin = (req, res, next) => role === 'restaurant_admin' ? next() : res.status(403).json({ error: 'Forbidden' });
   server.get('/profile', auth, admin, getRestaurantProfile); server.put('/profile', auth, admin, updateRestaurantProfile);
+  server.post('/profile/logo', auth, admin, imageUpload.single('image'), uploadRestaurantLogo);
   server.get('/gst', auth, admin, getRestaurantGst); server.put('/gst', auth, admin, updateRestaurantGst);
   server.get('/hours', auth, admin, getOperatingHours); server.put('/hours', auth, admin, updateOperatingHours);
   server.get('/requests', auth, admin, listRestaurantChangeRequests); server.post('/requests', auth, admin, createRestaurantChangeRequest);
@@ -45,6 +52,22 @@ async function seed() {
 test.beforeEach(seed); test.afterEach(cleanup); test.after(async () => db.destroy());
 
 test('1 profile update persists', async () => { const response = await request(app()).put('/profile').send(profileBody); assert.equal(response.status, 200); assert.equal((await db('restaurants').where({ id: restaurantA }).first()).name, 'Updated Restaurant'); });
+test('profile logo upload stores and returns a short public image URL', async () => {
+  let uploadedPath;
+  try {
+    const response = await request(app())
+      .post('/profile/logo')
+      .attach('image', Buffer.from('test logo image'), { filename: 'logo.png', contentType: 'image/png' });
+    const logoUrl = response.body?.data?.image_url;
+    if (typeof logoUrl === 'string') uploadedPath = path.join(uploadsDirectory, path.basename(new URL(logoUrl).pathname));
+    assert.equal(response.status, 201);
+    assert.equal(typeof logoUrl, 'string');
+    assert.ok(logoUrl.length <= 500);
+    assert.equal((await db('restaurants').where({ id: restaurantA }).first()).logo_url, logoUrl);
+  } finally {
+    if (uploadedPath) await fs.rm(uploadedPath, { force: true });
+  }
+});
 test('2 profile ignores slug', async () => { await request(app()).put('/profile').send({ ...profileBody, slug: 'changed' }); assert.equal((await db('restaurants').where({ id: restaurantA }).first()).slug, 'settings-0'); });
 test('3 profile ignores GST fields', async () => { await request(app()).put('/profile').send({ ...profileBody, gstin: 'BAD', gstRegistered: true }); const row = await db('restaurants').where({ id: restaurantA }).first(); assert.equal(row.gstin, null); assert.equal(row.gst_registered, 0); });
 test('4 primary contact replaces prior primary', async () => { await db('restaurant_contacts').insert({ id: contactA, restaurant_id: restaurantA, contact_type: 'phone', contact_value: '111', is_primary: 1 }); await request(app()).put('/profile').send({ ...profileBody, contacts: [{ id: contactA, contactType: 'phone', contactValue: '111', isPrimary: false, label: '' }, { contactType: 'phone', contactValue: '222', isPrimary: true, label: '' }] }); assert.equal((await db('restaurant_contacts').where({ restaurant_id: restaurantA, is_primary: 1 }).whereNull('deleted_at')).length, 1); });

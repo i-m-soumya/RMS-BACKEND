@@ -287,19 +287,6 @@ export const saveFloorsAndTables = async (req, res, next) => {
       return res.status(404).json({ error: 'Restaurant not found' });
     }
 
-    if (req.onboardingSetup) {
-      const [{ tableCount }] = await db('tables').where({ restaurant_id: restaurantId }).count({ tableCount: 'id' });
-      if (Number(tableCount) > 0) {
-        return res.json({
-          data: {
-            restaurantId,
-            floorCount: Number(await db('floors').where({ restaurant_id: restaurantId }).count({ count: 'id' }).then((rows) => rows[0].count)),
-            tableCount: Number(tableCount),
-          },
-        });
-      }
-    }
-
     const normalizedTableNumbers = new Set();
     for (const floor of floors) {
       for (const table of floor.tables) {
@@ -312,35 +299,132 @@ export const saveFloorsAndTables = async (req, res, next) => {
     }
 
     await db.transaction(async (trx) => {
-      await trx('tables').where({ restaurant_id: restaurantId }).del();
-      await trx('floors').where({ restaurant_id: restaurantId }).del();
+      if (req.onboardingSetup) {
+        const now = new Date();
+        const existingFloors = await trx('floors')
+          .where({ restaurant_id: restaurantId })
+          .whereNull('deleted_at')
+          .orderBy('floor_order', 'asc')
+          .select('id');
+        const floorIds = [];
 
-      for (let floorIndex = 0; floorIndex < floors.length; floorIndex += 1) {
-        const floor = floors[floorIndex];
-        const floorId = uuidv4();
+        for (let floorIndex = 0; floorIndex < floors.length; floorIndex += 1) {
+          const floor = floors[floorIndex];
+          const existingFloor = existingFloors[floorIndex];
+          if (existingFloor) {
+            floorIds.push(existingFloor.id);
+            await trx('floors').where({ id: existingFloor.id }).update({
+              name: floor.name,
+              floor_order: floorIndex + 1,
+              display_order: floorIndex + 1,
+              is_active: 1,
+              deleted_at: null,
+              updated_at: now,
+            });
+          } else {
+            const floorId = uuidv4();
+            floorIds.push(floorId);
+            await trx('floors').insert({
+              id: floorId,
+              restaurant_id: restaurantId,
+              name: floor.name,
+              floor_order: floorIndex + 1,
+              display_order: floorIndex + 1,
+              is_active: 1,
+            });
+          }
+        }
 
-        await trx('floors').insert({
-          id: floorId,
-          restaurant_id: restaurantId,
-          name: floor.name,
-          floor_order: floorIndex + 1,
-          display_order: floorIndex + 1,
-          is_active: 1,
-        });
+        const removedFloors = existingFloors.slice(floors.length).map((floor) => floor.id);
+        if (removedFloors.length) {
+          await trx('floors').whereIn('id', removedFloors).update({ is_active: 0, deleted_at: now, updated_at: now });
+        }
 
-        for (const table of floor.tables) {
-          const tableId = uuidv4();
-          await trx('tables').insert({
-            id: tableId,
+        const existingTables = await trx('tables')
+          .where({ restaurant_id: restaurantId })
+          .whereNull('deleted_at')
+          .orderByRaw('CAST(table_number AS UNSIGNED) ASC')
+          .orderBy('table_number', 'asc')
+          .select('id');
+        const desiredTables = floors.flatMap((floor, floorIndex) => floor.tables.map((table) => ({
+          floorId: floorIds[floorIndex],
+          tableNumber: String(table.tableNumber),
+          capacity: table.capacity,
+        })));
+        const retainedTables = existingTables.slice(0, desiredTables.length);
+        const removedTables = existingTables.slice(desiredTables.length).map((table) => table.id);
+
+        if (removedTables.length) {
+          await trx('tables').whereIn('id', removedTables).update({
+            is_active: 0,
+            status: 'inactive',
+            deleted_at: now,
+            updated_at: now,
+          });
+        }
+
+        for (const table of retainedTables) {
+          await trx('tables').where({ id: table.id }).update({ table_number: `x${uuidv4().slice(0, 9)}` });
+        }
+
+        for (let tableIndex = 0; tableIndex < desiredTables.length; tableIndex += 1) {
+          const desired = desiredTables[tableIndex];
+          const existingTable = retainedTables[tableIndex];
+          if (existingTable) {
+            await trx('tables').where({ id: existingTable.id }).update({
+              floor_id: desired.floorId,
+              name: `Table ${desired.tableNumber}`,
+              table_number: desired.tableNumber,
+              capacity: desired.capacity,
+              seating_capacity: desired.capacity,
+              is_active: 1,
+              deleted_at: null,
+              updated_at: now,
+            });
+          } else {
+            await trx('tables').insert({
+              id: uuidv4(),
+              restaurant_id: restaurantId,
+              floor_id: desired.floorId,
+              name: `Table ${desired.tableNumber}`,
+              table_number: desired.tableNumber,
+              capacity: desired.capacity,
+              seating_capacity: desired.capacity,
+              status: 'available',
+              is_active: 1,
+            });
+          }
+        }
+      } else {
+        await trx('tables').where({ restaurant_id: restaurantId }).del();
+        await trx('floors').where({ restaurant_id: restaurantId }).del();
+
+        for (let floorIndex = 0; floorIndex < floors.length; floorIndex += 1) {
+          const floor = floors[floorIndex];
+          const floorId = uuidv4();
+
+          await trx('floors').insert({
+            id: floorId,
             restaurant_id: restaurantId,
-            floor_id: floorId,
-            name: `Table ${table.tableNumber}`,
-            table_number: String(table.tableNumber),
-            capacity: table.capacity,
-            seating_capacity: table.capacity,
-            status: 'available',
+            name: floor.name,
+            floor_order: floorIndex + 1,
+            display_order: floorIndex + 1,
             is_active: 1,
           });
+
+          for (const table of floor.tables) {
+            await trx('tables').insert({
+              id: uuidv4(),
+              restaurant_id: restaurantId,
+              floor_id: floorId,
+              name: `Table ${table.tableNumber}`,
+              table_number: String(table.tableNumber),
+              capacity: table.capacity,
+              seating_capacity: table.capacity,
+              status: 'available',
+              is_active: 1,
+            });
+          }
         }
       }
 
@@ -364,7 +448,10 @@ async function loadRestaurantTables(restaurantId) {
     .leftJoin('floors as f', 'f.id', 't.floor_id')
     .select('t.id', 't.table_number', 'f.name as floor_name')
     .where('t.restaurant_id', restaurantId)
+    .where('t.is_active', 1)
+    .whereNull('t.deleted_at')
     .orderBy('f.name', 'asc')
+    .orderByRaw('CAST(t.table_number AS UNSIGNED) ASC')
     .orderBy('t.table_number', 'asc');
 
   return rows;

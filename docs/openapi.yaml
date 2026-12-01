@@ -30,9 +30,12 @@ paths:
     post:
       operationId: post_api_admin_inventory_ingredients
       summary: POST /api/admin/inventory/ingredients
+      description: Only the restaurant owner may write stock setup data while first-run setup is active.
       responses:
         '200':
           description: Request handled by the corresponding route.
+        '403':
+          description: Setup writes are limited to the restaurant owner.
   /api/admin/inventory/ingredients/{id}:
     delete:
       operationId: delete_api_admin_inventory_ingredients_id
@@ -62,6 +65,7 @@ paths:
     post:
       operationId: post_api_admin_inventory_ingredients_id_adjust
       summary: POST /api/admin/inventory/ingredients/{id}/adjust
+      description: Only the restaurant owner may write stock setup data while first-run setup is active.
       parameters:
         - in: path
           name: id
@@ -71,6 +75,8 @@ paths:
       responses:
         '200':
           description: Request handled by the corresponding route.
+        '403':
+          description: Setup writes are limited to the restaurant owner.
   /api/admin/inventory/movements:
     get:
       operationId: get_api_admin_inventory_movements
@@ -134,9 +140,12 @@ paths:
     post:
       operationId: post_api_admin_menu_addons
       summary: POST /api/admin/menu/addons
+      description: Only the restaurant owner may create add-ons while first-run setup is active.
       responses:
         '200':
           description: Request handled by the corresponding route.
+        '403':
+          description: Setup writes are limited to the restaurant owner.
   /api/admin/menu/addons/{id}:
     delete:
       operationId: delete_api_admin_menu_addons_id
@@ -211,9 +220,12 @@ paths:
     post:
       operationId: post_api_admin_menu_categories
       summary: POST /api/admin/menu/categories
+      description: Only the restaurant owner may create menu categories while first-run setup is active.
       responses:
         '200':
           description: Request handled by the corresponding route.
+        '403':
+          description: Setup writes are limited to the restaurant owner.
   /api/admin/menu/categories/{id}:
     delete:
       operationId: delete_api_admin_menu_categories_id
@@ -269,9 +281,12 @@ paths:
     post:
       operationId: post_api_admin_menu_items
       summary: POST /api/admin/menu/items
+      description: Only the restaurant owner may create menu items while first-run setup is active.
       responses:
         '200':
           description: Request handled by the corresponding route.
+        '403':
+          description: Setup writes are limited to the restaurant owner.
   /api/admin/menu/items/{id}:
     delete:
       operationId: delete_api_admin_menu_items_id
@@ -539,9 +554,12 @@ paths:
     put:
       operationId: put_api_admin_settings_gst
       summary: PUT /api/admin/settings/gst
+      description: Only the restaurant owner may write tax setup data while first-run setup is active.
       responses:
         '200':
           description: Request handled by the corresponding route.
+        '403':
+          description: Setup writes are limited to the restaurant owner.
   /api/admin/settings/operating-hours:
     get:
       operationId: get_api_admin_settings_operating_hours
@@ -552,9 +570,12 @@ paths:
     put:
       operationId: put_api_admin_settings_operating_hours
       summary: PUT /api/admin/settings/operating-hours
+      description: Only the restaurant owner may write profile setup data while first-run setup is active.
       responses:
         '200':
           description: Request handled by the corresponding route.
+        '403':
+          description: Setup writes are limited to the restaurant owner.
   /api/admin/settings/profile:
     get:
       operationId: get_api_admin_settings_profile
@@ -565,6 +586,16 @@ paths:
     put:
       operationId: put_api_admin_settings_profile
       summary: PUT /api/admin/settings/profile
+      description: Only the restaurant owner may write profile setup data while first-run setup is active.
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+        '403':
+          description: Setup writes are limited to the restaurant owner.
+  /api/admin/settings/profile/logo:
+    post:
+      operationId: post_api_admin_settings_profile_logo
+      summary: POST /api/admin/settings/profile/logo
       responses:
         '200':
           description: Request handled by the corresponding route.
@@ -578,9 +609,49 @@ paths:
     post:
       operationId: post_api_admin_staff
       summary: POST /api/admin/staff
+      description: Only the restaurant owner may add staff while first-run setup is active.
       responses:
         '200':
           description: Request handled by the corresponding route.
+        '403':
+          description: Setup writes are limited to the restaurant owner.
+  /api/admin/staff/{id}:
+    put:
+      operationId: put_api_admin_staff_id
+      summary: PUT /api/admin/staff/{id}
+      description: Update a restaurant team member's name, phone, or role. Email addresses cannot be changed.
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              minProperties: 1
+              properties:
+                name:
+                  type: string
+                  minLength: 2
+                  maxLength: 100
+                phone:
+                  type: string
+                  nullable: true
+                  minLength: 7
+                  maxLength: 15
+                role:
+                  type: string
+                  enum: [waiter, chef]
+      responses:
+        '200':
+          description: Team member updated.
+        '404':
+          description: Team member not found.
   /api/admin/staff/{id}/access:
     patch:
       operationId: patch_api_admin_staff_id_access
@@ -959,22 +1030,130 @@ paths:
     get:
       operationId: get_api_onboarding_progress
       summary: GET /api/onboarding/progress
+      description: Returns tenant-scoped setup steps, data-derived completion, and persisted wizard/checklist state.
       responses:
         '200':
-          description: Request handled by the corresponding route.
+          description: Setup progress, persisted state, setup counts, and subscription details.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [steps, completed, state, setup]
+                properties:
+                  steps:
+                    type: array
+                    items:
+                      type: object
+                      required: [key, required, status]
+                      properties:
+                        key:
+                          type: string
+                          enum: [profile, tables_qr, menu_categories, menu_items, addons, stock, staff, tax_billing]
+                        required:
+                          type: boolean
+                        status:
+                          type: string
+                          enum: [pending, done, skipped]
+                  completed:
+                    type: boolean
+                  state:
+                    type: object
+                    required: [currentStepKey, wizardDismissed, wizardReplaying, checklistDismissed, completedAt, tourCompletedAt]
+                    properties:
+                      currentStepKey:
+                        type: string
+                      wizardDismissed:
+                        type: boolean
+                      wizardReplaying:
+                        type: boolean
+                      checklistDismissed:
+                        type: boolean
+                      completedAt:
+                        type: string
+                        format: date-time
+                        nullable: true
+                      tourCompletedAt:
+                        type: string
+                        format: date-time
+                        nullable: true
+                  setup:
+                    type: object
+                    required: [tableCount, qrCount, staffCount, categoryCount, itemCount, addonCount, ingredientCount, profileComplete, gstRegistered]
+                    properties:
+                      tableCount: { type: integer, minimum: 0 }
+                      qrCount: { type: integer, minimum: 0 }
+                      staffCount: { type: integer, minimum: 0 }
+                      categoryCount: { type: integer, minimum: 0 }
+                      itemCount: { type: integer, minimum: 0 }
+                      addonCount: { type: integer, minimum: 0 }
+                      ingredientCount: { type: integer, minimum: 0 }
+                      profileComplete: { type: boolean }
+                      gstRegistered: { type: boolean }
+                  subscription:
+                    type: object
+                    nullable: true
+                    required: [trialEndsAt, standardPriceInr]
+                    properties:
+                      trialEndsAt: { type: string, format: date-time }
+                      standardPriceInr: { type: number }
+  /api/onboarding/state:
+    patch:
+      operationId: patch_api_onboarding_state
+      summary: PATCH /api/onboarding/state
+      description: Persists the owner's current setup step, wizard/checklist dismissal, and tour completion state.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              minProperties: 1
+              additionalProperties: false
+              properties:
+                currentStepKey:
+                  type: string
+                  enum: [profile, tables_qr, menu_categories, menu_items, addons, stock, staff, tax_billing]
+                wizardDismissed:
+                  type: boolean
+                wizardReplaying:
+                  type: boolean
+                checklistDismissed:
+                  type: boolean
+                tourCompleted:
+                  type: boolean
+      responses:
+        '200':
+          description: Updated tenant setup progress and state.
+        '403':
+          description: Only the restaurant owner can update setup state.
   /api/onboarding/steps/{key}:
     patch:
       operationId: patch_api_onboarding_steps_key
       summary: PATCH /api/onboarding/steps/{key}
+      description: Marks one tenant-scoped setup step done or skipped. Only the restaurant owner may update setup progress.
       parameters:
         - in: path
           name: key
           required: true
           schema:
             type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              additionalProperties: false
+              properties:
+                status:
+                  type: string
+                  enum: [pending, done, skipped]
       responses:
         '200':
-          description: Request handled by the corresponding route.
+          description: Updated progress and persisted current step.
+        '403':
+          description: Only the restaurant owner can update setup progress.
   /api/onboarding/tables:
     get:
       operationId: get_api_onboarding_tables
@@ -985,9 +1164,12 @@ paths:
     put:
       operationId: put_api_onboarding_tables
       summary: PUT /api/onboarding/tables
+      description: Creates tenant-scoped tables; only the restaurant owner may write during first-run setup.
       responses:
         '200':
           description: Request handled by the corresponding route.
+        '403':
+          description: Setup writes are limited to the restaurant owner.
   /api/onboarding/tables/qr-codes:
     get:
       operationId: get_api_onboarding_tables_qr_codes
@@ -998,9 +1180,12 @@ paths:
     post:
       operationId: post_api_onboarding_tables_qr_codes
       summary: POST /api/onboarding/tables/qr-codes
+      description: Generates tenant-scoped table QR codes; only the restaurant owner may write during first-run setup.
       responses:
         '200':
           description: Request handled by the corresponding route.
+        '403':
+          description: Setup writes are limited to the restaurant owner.
   /api/orders:
     post:
       operationId: post_api_orders
@@ -1659,6 +1844,19 @@ paths:
     post:
       operationId: post_api_signup_token_trial_confirm
       summary: POST /api/signup/{token}/trial/confirm
+      parameters:
+        - in: path
+          name: token
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Request handled by the corresponding route.
+  /api/signup/{token}/trial/subscription:
+    post:
+      operationId: post_api_signup_token_trial_subscription
+      summary: POST /api/signup/{token}/trial/subscription
       parameters:
         - in: path
           name: token

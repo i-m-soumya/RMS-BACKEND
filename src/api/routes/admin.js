@@ -1,11 +1,13 @@
 import express from 'express';
 import { authenticateToken } from '../middleware/auth.js';
 import { requireRoles } from '../middleware/roles.js';
+import { requireOnboardingOwnerDuringSetup } from '../controllers/signupController.js';
 import { validate } from '../middleware/validate.js';
 import {
   createMenuCategory,
   createMenuItem,
   createStaff,
+  updateStaff,
   deleteMenuCategory,
   deleteMenuItem,
   listMenuCategories,
@@ -22,6 +24,7 @@ import {
   updateStaffAccess,
   revokeStaffAccess,
   restoreStaffAccess,
+  uploadRestaurantLogo,
   uploadMenuCategoryImage,
   uploadMenuItemImage,
   listMenuItemImages,
@@ -85,6 +88,7 @@ import {
   staffIdParamSchema,
   updateMenuCategorySchema,
   updateMenuItemSchema,
+  updateStaffSchema,
   updateStaffAccessSchema,
   kitchenOrderItemStatusSchema,
   staffActivityQuerySchema,
@@ -105,22 +109,23 @@ router.get('/reports/v1', authenticateToken, requireRoles(['restaurant_admin']),
 router.get('/ratings', authenticateToken, requireRoles(['restaurant_admin']), listRecentRatings);
 
 router.get('/settings/profile', authenticateToken, requireRoles(['restaurant_admin']), getRestaurantProfile);
-router.put('/settings/profile', authenticateToken, requireRoles(['restaurant_admin']), validate(restaurantProfileSchema), updateRestaurantProfile);
+router.put('/settings/profile', authenticateToken, requireRoles(['restaurant_admin']), requireOnboardingOwnerDuringSetup, validate(restaurantProfileSchema), updateRestaurantProfile);
+router.post('/settings/profile/logo', authenticateToken, requireRoles(['restaurant_admin']), requireOnboardingOwnerDuringSetup, imageUpload.single('image'), uploadRestaurantLogo);
 router.get('/settings/gst', authenticateToken, requireRoles(['restaurant_admin']), getRestaurantGst);
-router.put('/settings/gst', authenticateToken, requireRoles(['restaurant_admin']), validate(restaurantGstSchema), updateRestaurantGst);
+router.put('/settings/gst', authenticateToken, requireRoles(['restaurant_admin']), requireOnboardingOwnerDuringSetup, validate(restaurantGstSchema), updateRestaurantGst);
 router.get('/settings/operating-hours', authenticateToken, requireRoles(['restaurant_admin']), getOperatingHours);
-router.put('/settings/operating-hours', authenticateToken, requireRoles(['restaurant_admin']), validate(operatingHoursSchema), updateOperatingHours);
+router.put('/settings/operating-hours', authenticateToken, requireRoles(['restaurant_admin']), requireOnboardingOwnerDuringSetup, validate(operatingHoursSchema), updateOperatingHours);
 router.get('/settings/change-requests', authenticateToken, requireRoles(['restaurant_admin']), listRestaurantChangeRequests);
 router.post('/settings/change-requests', authenticateToken, requireRoles(['restaurant_admin']), validate(changeRequestSchema), createRestaurantChangeRequest);
 
 router.get('/menu/categories', authenticateToken, requireRoles(['restaurant_admin']), listMenuCategories);
 router.get('/menu/addons', authenticateToken, requireRoles(['restaurant_admin']), validate(listMenuAddonsQuerySchema, 'query'), listMenuAddons);
-router.post('/menu/addons', authenticateToken, requireRoles(['restaurant_admin']), validate(menuAddonPayloadSchema), createMenuAddon);
+router.post('/menu/addons', authenticateToken, requireRoles(['restaurant_admin']), requireOnboardingOwnerDuringSetup, validate(menuAddonPayloadSchema), createMenuAddon);
 router.put('/menu/addons/:id', authenticateToken, requireRoles(['restaurant_admin']), validate(addonIdParamSchema, 'params'), validate(menuAddonPayloadSchema), updateMenuAddon);
 router.delete('/menu/addons/:id', authenticateToken, requireRoles(['restaurant_admin']), validate(addonIdParamSchema, 'params'), deleteMenuAddon);
 router.get('/menu/addons/:id/items', authenticateToken, requireRoles(['restaurant_admin']), validate(addonIdParamSchema, 'params'), listMenuAddonItems);
 router.post('/menu/addons/:id/items', authenticateToken, requireRoles(['restaurant_admin']), validate(addonIdParamSchema, 'params'), validate(menuAddonItemsSchema), updateMenuAddonItems);
-router.post('/menu/categories', authenticateToken, requireRoles(['restaurant_admin']), validate(createMenuCategorySchema), createMenuCategory);
+router.post('/menu/categories', authenticateToken, requireRoles(['restaurant_admin']), requireOnboardingOwnerDuringSetup, validate(createMenuCategorySchema), createMenuCategory);
 router.put('/menu/categories/:id', authenticateToken, requireRoles(['restaurant_admin']), validate(categoryIdParamSchema, 'params'), validate(updateMenuCategorySchema), updateMenuCategory);
 router.patch('/menu/categories/reorder', authenticateToken, requireRoles(['restaurant_admin']), validate(reorderMenuCategoriesSchema), reorderMenuCategories);
 router.delete('/menu/categories/:id', authenticateToken, requireRoles(['restaurant_admin']), validate(categoryIdParamSchema, 'params'), deleteMenuCategory);
@@ -130,7 +135,7 @@ router.get('/menu/items', authenticateToken, requireRoles(['restaurant_admin', '
 router.get('/menu/items/:itemId/pairings', authenticateToken, requireRoles(['restaurant_admin']), validate(pairingItemParamSchema, 'params'), listMenuItemPairings);
 router.post('/menu/items/:itemId/pairings', authenticateToken, requireRoles(['restaurant_admin']), validate(pairingItemParamSchema, 'params'), validate(createPairingSchema), createMenuItemPairing);
 router.delete('/menu/pairings/:pairingId', authenticateToken, requireRoles(['restaurant_admin']), validate(pairingIdParamSchema, 'params'), deleteMenuItemPairing);
-router.post('/menu/items', authenticateToken, requireRoles(['restaurant_admin']), validate(createMenuItemSchema), createMenuItem);
+router.post('/menu/items', authenticateToken, requireRoles(['restaurant_admin']), requireOnboardingOwnerDuringSetup, validate(createMenuItemSchema), createMenuItem);
 router.put('/menu/items/:id', authenticateToken, requireRoles(['restaurant_admin']), validate(itemIdParamSchema, 'params'), validate(updateMenuItemSchema), updateMenuItem);
 router.patch('/menu/items/:id/availability', authenticateToken, requireRoles(['restaurant_admin', 'waiter', 'chef']), validate(itemIdParamSchema, 'params'), validate(setItemAvailabilitySchema), setMenuItemAvailability);
 router.get('/menu/items/availability-log', authenticateToken, requireRoles(['restaurant_admin', 'waiter', 'chef']), listMenuItemAvailabilityLog);
@@ -149,7 +154,8 @@ router.delete('/menu/items/:id/images/:imageId', authenticateToken, requireRoles
 
 router.get('/staff', authenticateToken, requireRoles(['restaurant_admin']), validate(listStaffQuerySchema, 'query'), listStaff);
 router.get('/staff/:id/activity', authenticateToken, requireRoles(['restaurant_admin']), validate(staffIdParamSchema, 'params'), validate(staffActivityQuerySchema, 'query'), getStaffActivity);
-router.post('/staff', authenticateToken, requireRoles(['restaurant_admin']), validate(createStaffSchema), createStaff);
+router.post('/staff', authenticateToken, requireRoles(['restaurant_admin']), requireOnboardingOwnerDuringSetup, validate(createStaffSchema), createStaff);
+router.put('/staff/:id', authenticateToken, requireRoles(['restaurant_admin']), validate(staffIdParamSchema, 'params'), validate(updateStaffSchema), updateStaff);
 router.patch('/staff/:id/access', authenticateToken, requireRoles(['restaurant_admin']), validate(staffIdParamSchema, 'params'), validate(updateStaffAccessSchema), updateStaffAccess);
 router.post('/staff/:id/revoke', authenticateToken, requireRoles(['restaurant_admin']), validate(staffIdParamSchema, 'params'), revokeStaffAccess);
 router.post('/staff/:id/restore', authenticateToken, requireRoles(['restaurant_admin']), validate(staffIdParamSchema, 'params'), restoreStaffAccess);

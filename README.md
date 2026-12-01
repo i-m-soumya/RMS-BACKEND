@@ -2,7 +2,7 @@
 
 ## Self-signup and pricing
 
-The committed plan configuration is in `src/config/app.config.js`; there are no new plan, provider, or CORS environment variables. A signup starts a 24-hour pending record, verifies email and mobile, sets a password, then confirms the three-month free trial. Pricing is Rs 599/month after the trial, with GST as applicable and cancellation any time. `smsProvider` and `paymentProvider` currently select dummy providers; replace them before a public launch.
+The committed plan configuration is in `src/config/app.config.js`. A signup starts a 24-hour pending record, verifies email and mobile, sets a password, then authorizes the three-month free trial. Pricing is Rs 599/month after the trial, with GST as applicable and cancellation any time. SMS currently uses the dummy provider; payment defaults to the dummy provider unless Razorpay is configured as described below.
 
 Apply migrations before starting the API:
 
@@ -46,6 +46,21 @@ node scripts/check-mail-auth.js
 ```
 
 The script checks the five required CNAME/TXT records. After deployment, send a test OTP to a Gmail mailbox, open **Show original**, and confirm SPF, DKIM, and DMARC all say **PASS**. Check the Mailtrap sending log for delivery, and use mail-tester.com to review a message's authentication and content.
+
+## Razorpay subscription checkout
+
+The console starts Razorpay Standard Checkout for the three-month trial and monthly autopay. Create an active INR monthly plan for ₹599 in the Razorpay Dashboard, then set the backend environment:
+
+```text
+PAYMENT_PROVIDER=razorpay
+RAZORPAY_KEY_ID=
+RAZORPAY_KEY_SECRET=
+RAZORPAY_PLAN_ID=plan_...
+```
+
+Keep the key secret only in the backend environment; the API returns only the public key ID to the console. The provider subscription is scheduled to start at the trial end and is bounded at 1,000 monthly billing cycles (about 83 years); customers can cancel sooner. Razorpay may request an authorization or mandate verification during checkout. Run `npm run migrate` after deploying migration `025_signup_razorpay_subscription`.
+
+Leave `PAYMENT_PROVIDER=dummy` for local signup tests that do not open Razorpay Checkout.
 
 ## Manual signup test
 
