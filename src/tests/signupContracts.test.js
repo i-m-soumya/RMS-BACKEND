@@ -5,7 +5,8 @@ import express from 'express';
 import request from 'supertest';
 import signupRoutes from '../api/routes/signup.js';
 import { appConfig } from '../config/app.config.js';
-import { createContactNotificationEmail, createOtpEmail, createWelcomeEmail } from '../mailer/templates.js';
+import { createContactNotificationEmail, createOtpEmail, createStaffCredentialsEmail, createWelcomeEmail } from '../mailer/templates.js';
+import { formatBrandedFrom } from '../mailer/transport.js';
 import { DummySmsProvider } from '../services/signupProviders.js';
 import { DummyPaymentProvider, RazorpayPaymentProvider } from '../services/payments.js';
 
@@ -101,15 +102,57 @@ test('dummy mobile OTP accepts only 0000 and trial payment never reports a charg
 
 test('verification and welcome templates include text and safe branded HTML', () => {
   const otp = createOtpEmail({ ownerName: '<Test>', code: '123456', expiresMinutes: 10 });
-  assert.equal(otp.subject, 'Your Restro360 verification code: 123456');
+  assert.equal(otp.subject, 'Your Shyft verification code: 123456');
   assert.match(otp.text, /expires in 10 minutes/);
   assert.match(otp.html, /&lt;Test&gt;/);
   assert.match(otp.html, /support@restro360\.tech/);
+  assert.match(otp.html, /#4F46E5/);
+  assert.doesNotMatch(otp.html, /#a63d36|#f7f1e8/);
 
-  const welcome = createWelcomeEmail({ ownerName: 'Owner', restaurantName: 'Cafe' });
+  const welcome = createWelcomeEmail({
+    ownerName: 'Owner',
+    restaurantName: 'Cafe',
+    trialMonths: 3,
+    trialPriceInr: 0,
+    standardPriceInr: 599,
+    gst: 'as applicable',
+    trialEnd: '2027-03-06T10:00:00.000Z',
+  });
+  assert.equal(welcome.subject, 'Welcome to Shyft, Owner');
   assert.match(welcome.text, /Next steps/);
-  assert.match(welcome.html, /console\.restro360\.tech/);
+  assert.match(welcome.text, /₹0 for 3 months/);
+  assert.match(welcome.text, /₹599 per month; GST as applicable/);
+  assert.match(welcome.text, /No monthly subscription charge is due during your trial/);
+  assert.match(welcome.text, /first recurring charge of ₹599 per month plus GST as applicable/);
+  assert.match(welcome.html, /Your next steps/);
+  assert.match(welcome.html, /Your plan and payment details/);
+  assert.match(welcome.html, /Trial ends/);
+  assert.match(welcome.html, /console\.restro360\.tech\/login/);
   assert.doesNotMatch(welcome.text, /password:/i);
+  assert.doesNotMatch(welcome.text, /test payment|test mode/i);
+  assert.doesNotMatch(welcome.text, /mandate verification/i);
+});
+
+test('staff credential email uses Shyft branding and escapes credentials', () => {
+  const email = createStaffCredentialsEmail({
+    to: 'staff@example.test',
+    staffName: '<Staff>',
+    restaurantName: 'Cafe',
+    role: 'waiter',
+    tempPassword: '<secret>',
+  });
+  assert.equal(email.subject, 'Your Shyft Waiter access for Cafe');
+  assert.match(email.html, /&lt;Staff&gt;/);
+  assert.match(email.html, /&lt;secret&gt;/);
+  assert.match(email.html, /Sign in to Shyft/);
+  assert.doesNotMatch(email.html, /<secret>/);
+});
+
+test('outgoing mail forces the Shyft sender name', () => {
+  assert.equal(
+    formatBrandedFrom('Restro360 <hello@noreply.restro360.tech>'),
+    'Shyft <hello@noreply.restro360.tech>',
+  );
 });
 
 test('contact notification email escapes submitted content for HTML', () => {
@@ -120,6 +163,7 @@ test('contact notification email escapes submitted content for HTML', () => {
     message: '<script>alert(1)</script>',
   });
   assert.match(email.subject, /<Cafe>/);
+  assert.match(email.text, /Shyft website/);
   assert.match(email.text, /<script>alert\(1\)<\/script>/);
   assert.match(email.html, /&lt;script&gt;alert\(1\)&lt;\/script&gt;/);
   assert.doesNotMatch(email.html, /<script>/);

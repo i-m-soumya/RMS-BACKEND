@@ -22,9 +22,17 @@ export const mailConfig = {
     priority: { otp: 1, transactional: 5, bulk: 10 },
   },
   brand: {
-    name: 'Restro360',
+    name: 'Shyft',
     supportEmail: 'support@restro360.tech',
     websiteUrl: 'https://restro360.tech',
     consoleUrl: 'https://console.restro360.tech',
+    theme: {
+      primary: '#4F46E5',
+      primaryLight: '#EEF2FF',
+      background: '#F8FAFC',
+      border: '#E2E8F0',
+      text: '#0F172A',
+      muted: '#475569',
+    },
   },
 };

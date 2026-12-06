@@ -743,6 +743,11 @@ export async function confirmTrial(req, res) {
         ownerName: outcome.staff.name,
         restaurantName: signup.restaurant_name,
         consoleUrl: getConsoleUrl(),
+        trialMonths: appConfig.plan.trialMonths,
+        trialPriceInr: Number(outcome.subscription.trial_price),
+        standardPriceInr: Number(outcome.subscription.standard_price),
+        gst: appConfig.plan.gst,
+        trialEnd: new Date(outcome.subscription.trial_end).toISOString(),
         idempotencyKey: `welcome-${signupRef(signup.token)}`,
       });
     } catch (error) {

@@ -33,7 +33,7 @@ SMTP_HOST=live.smtp.mailtrap.io
 SMTP_PORT=587
 SMTP_USER=api
 SMTP_PASS=
-SMTP_FROM="Restro360 <hello@noreply.restro360.tech>"
+SMTP_FROM="Shyft <hello@noreply.restro360.tech>"
 SMTP_REPLY_TO=support@restro360.tech
 ```
 
@@ -49,7 +49,7 @@ The script checks the five required CNAME/TXT records. After deployment, send a 
 
 ## Razorpay subscription checkout
 
-The console starts Razorpay Standard Checkout for the three-month trial and monthly autopay. Create an active INR monthly plan for ₹599 in the Razorpay Dashboard, then set the backend environment:
+The console starts Razorpay Standard Checkout for the three-month trial and monthly autopay. There is no monthly subscription charge during the trial; the ₹599/month plan (GST as applicable) begins when the trial ends. Create an active INR monthly plan for ₹599 in the Razorpay Dashboard, then set the backend environment:
 
 ```text
 PAYMENT_PROVIDER=razorpay

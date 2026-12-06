@@ -1,5 +1,6 @@
 import nodemailer from 'nodemailer';
-import { createTransport as createVerifiedTransport } from '../mailer/transport.js';
+import { createTransport as createVerifiedTransport, formatBrandedFrom } from '../mailer/transport.js';
+import { createStaffCredentialsEmail } from '../mailer/templates.js';
 
 function buildTransporter() {
   try {
@@ -33,35 +34,8 @@ export async function sendStaffCredentialsEmail({
   tempPassword,
 }) {
   const transporter = buildTransporter();
-  const from = process.env.SMTP_FROM || process.env.MAIL_FROM || 'no-reply@rms.local';
-  const subject = `Your ${restaurantName} RMS Admin Access`;
-  const roleLabel = role === 'restaurant_admin'
-    ? 'Restaurant Admin'
-    : role === 'waiter'
-      ? 'Waiter'
-      : role === 'chef'
-        ? 'Chef'
-        : 'Staff';
-  const text = [
-    `Hello ${staffName},`,
-    '',
-    `You have been added as ${roleLabel} for ${restaurantName}.`,
-    'Login URL: /console',
-    `Email: ${to}`,
-    `Temporary Password: ${tempPassword}`,
-    '',
-    'Please reset your password after first login.',
-  ].join('\n');
-
-  const html = `
-    <p>Hello ${staffName},</p>
-    <p>You have been added as <strong>${roleLabel}</strong> for <strong>${restaurantName}</strong>.</p>
-    <p>
-      <strong>Email:</strong> ${to}<br/>
-      <strong>Temporary Password:</strong> ${tempPassword}
-    </p>
-    <p>Please reset your password after first login.</p>
-  `;
+  const from = formatBrandedFrom(process.env.SMTP_FROM || process.env.MAIL_FROM || 'no-reply@rms.local');
+  const message = createStaffCredentialsEmail({ to, staffName, restaurantName, role, tempPassword });
 
   const result = await transporter.sendMail({
     from,
@@ -69,9 +43,9 @@ export async function sendStaffCredentialsEmail({
       replyTo: process.env.SMTP_REPLY_TO || process.env.MAIL_REPLY_TO,
     }),
     to,
-    subject,
-    text,
-    html,
+    subject: message.subject,
+    text: message.text,
+    html: message.html,
   });
 
   return {

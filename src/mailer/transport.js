@@ -1,6 +1,11 @@
 import nodemailer from 'nodemailer';
 import { mailConfig } from '../config/mail.config.js';
 
+export function formatBrandedFrom(from) {
+  const address = (from.match(/<([^>]+)>/) || [null, from])[1].trim();
+  return `${mailConfig.brand.name} <${address}>`;
+}
+
 export function readSmtpEnv() {
   const from = process.env.SMTP_FROM || process.env.MAIL_FROM;
   const replyTo = process.env.SMTP_REPLY_TO || process.env.MAIL_REPLY_TO;
@@ -27,7 +32,7 @@ export function readSmtpEnv() {
     port,
     user: process.env.SMTP_USER,
     pass: process.env.SMTP_PASS,
-    from,
+    from: formatBrandedFrom(from),
     replyTo,
   };
 }
