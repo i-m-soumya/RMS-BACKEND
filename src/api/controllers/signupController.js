@@ -608,10 +608,15 @@ export async function createTrialSubscription(req, res) {
   } catch (error) {
     if (error.code === 'SIGNUP_NOT_FOUND') return sendError(res, 404, 'SIGNUP_NOT_FOUND', 'This signup could not be found or has expired.');
     if (error.code === 'PAYMENT_NOT_CONFIGURED') return sendError(res, 503, error.code, 'Razorpay is not configured. Please contact support.');
+    const providerError = error.error || {};
     logger.error({
       requestId: req.requestId,
-      code: error.code || 'UNKNOWN',
+      code: providerError.code || error.code || 'UNKNOWN',
       statusCode: error.statusCode,
+      description: providerError.description || error.message,
+      source: providerError.source,
+      step: providerError.step,
+      reason: providerError.reason,
     }, 'Razorpay subscription creation failed');
     if (error.statusCode === 401) return sendError(res, 401, 'PAYMENT_AUTH_FAILED', 'Razorpay rejected the configured API credentials.');
     return sendError(res, 500, 'PAYMENT_PROVIDER_ERROR', 'Unable to start autopay setup right now. Please retry.');
